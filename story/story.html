@@ -1,0 +1,3972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nine Quiet Tides (Daijoubu yo) — Ultra-Realistic 3D Cutscene</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* =====================================================================
+       BASE & CINEMATIC VIEWPORT STYLING
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #010409;
+      color: #f0f8ff;
+      font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #010409;
+    }
+
+    #webglContainer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #webglContainer:active {
+      cursor: grabbing;
+    }
+
+    #webglContainer canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* =====================================================================
+       VIGNETTE & TRANSITION OVERLAY (White Flash / Fade to Black)
+       ===================================================================== */
+    #vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 46%, rgba(0, 6, 16, 0.56) 100%);
+    }
+
+    #fxOverlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      background: #000000;
+      opacity: 0;
+    }
+
+    /* =====================================================================
+       THEATRICAL 2.39:1 LETTERBOX BARS
+       ===================================================================== */
+    .letterbox {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 0px;
+      background: #000000;
+      z-index: 12;
+      pointer-events: none;
+      transition: height 0.35s ease;
+    }
+    #letterboxTop { top: 0; }
+    #letterboxBottom { bottom: 0; }
+
+    /* =====================================================================
+       ANIME-CINEMA SUBTITLES
+       ===================================================================== */
+    #subtitleContainer {
+      position: absolute;
+      left: 50%;
+      bottom: 8%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 900px;
+      text-align: center;
+      z-index: 20;
+      pointer-events: none;
+      padding: 0 18px;
+    }
+
+    #subtitleText {
+      display: inline-block;
+      font-size: clamp(0.98rem, 2.2vw, 1.52rem);
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      line-height: 1.48;
+      color: #f8fbff;
+      text-shadow:
+        0 2px 12px rgba(0, 0, 0, 0.96),
+        0 0 26px rgba(0, 10, 24, 0.94),
+        0 1px 2px rgba(0, 0, 0, 1);
+      opacity: 0;
+      transform: translateY(7px);
+      transition: opacity 0.5s ease, transform 0.5s ease, color 0.45s ease;
+    }
+
+    #subtitleText.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #subtitleText.gold {
+      color: #ffea9c;
+      font-style: italic;
+      font-size: clamp(1.16rem, 2.75vw, 1.98rem);
+      font-weight: 600;
+      letter-spacing: 0.055em;
+      text-shadow:
+        0 0 18px rgba(255, 220, 110, 0.96),
+        0 0 42px rgba(255, 175, 55, 0.8),
+        0 2px 12px rgba(0, 0, 0, 0.95);
+    }
+
+    /* =====================================================================
+       INTRO & OUTRO OVERLAYS
+       ===================================================================== */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      z-index: 30;
+      padding: 24px;
+      background: radial-gradient(circle at center, rgba(4, 24, 44, 0.34) 0%, rgba(1, 5, 12, 0.88) 84%);
+      transition: opacity 1.1s ease, visibility 1.1s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .jp-subtitle {
+      font-size: clamp(0.84rem, 1.45vw, 1.08rem);
+      letter-spacing: 0.36em;
+      color: #7ef2ff;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      text-shadow: 0 0 18px rgba(90, 240, 255, 0.65);
+    }
+
+    .film-title {
+      font-size: clamp(2.1rem, 5.5vw, 4.3rem);
+      font-weight: 300;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 0 36px rgba(85, 225, 255, 0.45), 0 4px 22px rgba(0, 0, 0, 0.85);
+      margin-bottom: 10px;
+    }
+
+    .film-tagline {
+      font-size: clamp(0.92rem, 1.55vw, 1.14rem);
+      font-weight: 300;
+      color: rgba(215, 238, 255, 0.86);
+      max-width: 590px;
+      line-height: 1.62;
+      margin-bottom: 34px;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(126, 238, 255, 0.65);
+      background: linear-gradient(135deg, rgba(16, 98, 138, 0.78), rgba(8, 42, 74, 0.92));
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 32px rgba(56, 224, 248, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      background: linear-gradient(135deg, rgba(24, 138, 186, 0.88), rgba(10, 64, 108, 0.96));
+      box-shadow: 0 0 46px rgba(72, 238, 255, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.98);
+    }
+
+    .audio-note {
+      margin-top: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      color: rgba(182, 224, 248, 0.78);
+    }
+
+    /* =====================================================================
+       AUTO-HIDING CINEMATIC HUD CONTROLS
+       ===================================================================== */
+    #hud {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      padding: 14px 22px 18px;
+      background: linear-gradient(to top, rgba(0, 4, 12, 0.93) 0%, rgba(0, 4, 12, 0.6) 65%, transparent 100%);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      pointer-events: none;
+    }
+
+    #hud.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .hud-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      color: rgba(215, 238, 255, 0.88);
+    }
+
+    #hudSceneLabel {
+      text-transform: uppercase;
+      color: #8cf2ff;
+      font-weight: 600;
+    }
+
+    .timeline-wrap {
+      position: relative;
+      width: 100%;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .timeline-track {
+      position: relative;
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    .timeline-progress {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38ddf8, #ffe48a);
+      box-shadow: 0 0 12px rgba(72, 224, 255, 0.68);
+    }
+
+    .timeline-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #ffffff;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 10px rgba(126, 232, 250, 0.95);
+      pointer-events: none;
+    }
+
+    .scene-marker {
+      position: absolute;
+      top: 50%;
+      width: 3px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.62);
+      border-radius: 2px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 38px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f0f8ff;
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(126, 232, 250, 0.24);
+      border-color: rgba(126, 232, 250, 0.55);
+    }
+
+    .icon-btn.active {
+      background: rgba(56, 218, 245, 0.34);
+      border-color: rgba(126, 242, 255, 0.88);
+      color: #ffffff;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+
+    #orbitHint {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      z-index: 24;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(2, 12, 26, 0.72);
+      border: 1px solid rgba(126, 238, 255, 0.38);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      color: #a8eeff;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #orbitHint.visible {
+      opacity: 1;
+    }
+
+    @media (max-width: 640px) {
+      #hud { padding: 10px 14px 14px; }
+      .icon-btn span { display: none; }
+      .icon-btn { padding: 0 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <!-- Three.js WebGL Viewport -->
+    <div id="webglContainer"></div>
+
+    <!-- Cinematic Vignette & Flash/Fade Transition Layer -->
+    <div id="vignette"></div>
+    <div id="fxOverlay"></div>
+
+    <!-- Theatrical 2.39:1 Letterbox Bars -->
+    <div id="letterboxTop" class="letterbox"></div>
+    <div id="letterboxBottom" class="letterbox"></div>
+
+    <!-- Free Orbit Hint Badge -->
+    <div id="orbitHint">FREE ORBIT — Drag to rotate camera</div>
+
+    <!-- Anime-Cinema Subtitles -->
+    <div id="subtitleContainer">
+      <div id="subtitleText"></div>
+    </div>
+
+    <!-- Intro Title Overlay -->
+    <div id="introOverlay" class="overlay">
+      <div class="jp-subtitle">九つの静かな潮 &bull; 大丈夫よ</div>
+      <h1 class="film-title">Nine Quiet Tides</h1>
+      <p class="film-tagline">
+        An ultra-realistic 3D animated underwater tale of a spirited baby stingray, her reef friends, a gentle hammerhead, and a glowing spirit guiding her home.
+      </p>
+      <button id="playFilmBtn" class="cta-btn" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Begin Film — Sound On
+      </button>
+      <div class="audio-note">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5v-1a7 7 0 0 1 14 0v1h-2a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/>
+        </svg>
+        9-Scene 3D PBR WebGL Film (02:18) &bull; Procedural Orchestral Score
+      </div>
+    </div>
+
+    <!-- Outro End Card Overlay -->
+    <div id="outroOverlay" class="overlay hidden">
+      <div class="jp-subtitle">大丈夫よ &bull; Daijoubu yo</div>
+      <h2 class="film-title">Nine Quiet Tides</h2>
+      <p class="film-tagline">
+        “I had a good life. I hope you find one too.”
+      </p>
+      <button id="replayFilmBtn" class="cta-btn" type="button">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor">
+          <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+        </svg>
+        Replay Film
+      </button>
+    </div>
+
+    <!-- Auto-Hiding Cinema HUD -->
+    <div id="hud">
+      <div class="hud-inner">
+        <div class="hud-top-row">
+          <span id="hudSceneLabel">Scene 1 — The Sheltered Lagoon</span>
+          <span id="hudTimecode">00:00 / 02:18</span>
+        </div>
+
+        <div id="timelineWrap" class="timeline-wrap" title="Click or drag to scrub">
+          <div id="timelineTrack" class="timeline-track">
+            <div id="timelineProgress" class="timeline-progress"></div>
+            <div id="timelineThumb" class="timeline-thumb"></div>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <div class="hud-btn-group">
+            <button id="btnPlayPause" class="icon-btn" type="button" title="Play / Pause (Space)">
+              <svg id="iconPlay" viewBox="0 0 24 24" style="display:none;"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="iconPause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <span id="playPauseLabel">Pause</span>
+            </button>
+            <button id="btnPrevScene" class="icon-btn" type="button" title="Previous Scene (Left Arrow)">
+              <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              <span>Prev</span>
+            </button>
+            <button id="btnNextScene" class="icon-btn" type="button" title="Next Scene (Right Arrow)">
+              <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              <span>Next</span>
+            </button>
+          </div>
+
+          <div class="hud-btn-group">
+            <button id="btnCamMode" class="icon-btn" type="button" title="Toggle Cinema Cam / Free Orbit (C)">
+              <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v4h4v2h-6z"/></svg>
+              <span id="camModeLabel">Cinema Cam</span>
+            </button>
+            <button id="btnMute" class="icon-btn" type="button" title="Mute / Unmute (M)">
+              <svg id="iconVolOn" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+              <svg id="iconVolOff" viewBox="0 0 24 24" style="display:none;"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+              <span id="muteLabel">Sound</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       NINE QUIET TIDES (DAIJOUBU YO) — ULTRA-REALISTIC 3D THREE.JS FILM
+       9 Choreographed Scenes (02:18 Runtime) + Procedural PBR & Web Audio
+       ===================================================================== */
+    (() => {
+      'use strict';
+
+      // --- DOM References ---
+      const webglContainer = document.getElementById('webglContainer');
+      const fxOverlay = document.getElementById('fxOverlay');
+      const letterboxTop = document.getElementById('letterboxTop');
+      const letterboxBottom = document.getElementById('letterboxBottom');
+      const subtitleContainer = document.getElementById('subtitleContainer');
+      const subtitleText = document.getElementById('subtitleText');
+      const introOverlay = document.getElementById('introOverlay');
+      const outroOverlay = document.getElementById('outroOverlay');
+      const playFilmBtn = document.getElementById('playFilmBtn');
+      const replayFilmBtn = document.getElementById('replayFilmBtn');
+      const hud = document.getElementById('hud');
+      const hudSceneLabel = document.getElementById('hudSceneLabel');
+      const hudTimecode = document.getElementById('hudTimecode');
+      const timelineWrap = document.getElementById('timelineWrap');
+      const timelineTrack = document.getElementById('timelineTrack');
+      const timelineProgress = document.getElementById('timelineProgress');
+      const timelineThumb = document.getElementById('timelineThumb');
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const iconPlay = document.getElementById('iconPlay');
+      const iconPause = document.getElementById('iconPause');
+      const playPauseLabel = document.getElementById('playPauseLabel');
+      const btnPrevScene = document.getElementById('btnPrevScene');
+      const btnNextScene = document.getElementById('btnNextScene');
+      const btnCamMode = document.getElementById('btnCamMode');
+      const camModeLabel = document.getElementById('camModeLabel');
+      const orbitHint = document.getElementById('orbitHint');
+      const btnMute = document.getElementById('btnMute');
+      const iconVolOn = document.getElementById('iconVolOn');
+      const iconVolOff = document.getElementById('iconVolOff');
+      const muteLabel = document.getElementById('muteLabel');
+
+      // --- 9-Scene Film Timeline (138.0 Seconds = 02:18) ---
+      const FILM_DURATION = 138.0;
+
+      const SCENES = [
+        { id: 0, start: 0.0,   end: 16.0,  name: 'Scene 1 — The Sheltered Lagoon' },
+        { id: 1, start: 16.0,  end: 32.0,  name: 'Scene 2 — The Coral Reef & Friends' },
+        { id: 2, start: 32.0,  end: 47.0,  name: 'Scene 3 — Kelp Forest & Meeting Chuchudu' },
+        { id: 3, start: 47.0,  end: 62.0,  name: 'Scene 4 — The Dark Trench Ambush' },
+        { id: 4, start: 62.0,  end: 77.0,  name: 'Scene 5 — Empty Abyss & Bioluminescent Axolotl' },
+        { id: 5, start: 77.0,  end: 94.0,  name: 'Scene 6 — The Water-Mirror of Truth' },
+        { id: 6, start: 94.0,  end: 107.0, name: 'Scene 7 — Nine Quiet Tides (Acceptance)' },
+        { id: 7, start: 107.0, end: 123.0, name: 'Scene 8 — The Golden Dream (Daijoubu yo)' },
+        { id: 8, start: 123.0, end: 138.0, name: 'Scene 9 — The Orca Reckoning & Open Sea' }
+      ];
+
+      const SUBTITLES = [
+        // Scene 1: The Sheltered Lagoon (0:00 - 0:16)
+        { start: 0.8,   end: 5.8,   text: 'Her parents never let her leave the shallow lagoon. “The open sea is too dangerous.”' },
+        { start: 6.4,   end: 11.2,  text: 'Determined to prove she could survive on her own, she waited for a quiet moment...' },
+        { start: 11.7,  end: 15.5,  text: '...and defiantly slipped past the coral ridge into the open blue.' },
+
+        // Scene 2: The Coral Reef & Friends (0:16 - 0:32)
+        { start: 16.8,  end: 21.8,  text: 'Beyond the shallows, the reef was alive with color and new friends—' },
+        { start: 22.3,  end: 27.0,  text: 'A waving starfish, schooling Bar Jacks, Pilot Fish, darting Cleaner Wrasses, and a goofy shrimp.' },
+        { start: 27.5,  end: 31.6,  text: 'They welcomed her warmly—but warned her: “Never go near the dark trench… or the sharks.”' },
+
+        // Scene 3: Kelp Forest & Meeting Chuchudu (0:32 - 0:47)
+        { start: 32.8,  end: 39.0,  text: 'Yet in a sunlit kelp clearing, she met a tiny, shy baby hammerhead everyone told her to fear.' },
+        { start: 39.6,  end: 46.2,  text: 'He was gentle and lonely. Ignoring every warning, they played together and became best friends.' },
+
+        // Scene 4: The Dark Trench Ambush (0:47 - 1:02)
+        { start: 48.0,  end: 54.4,  text: 'She didn’t know the older hammerheads bullied him into luring prey to their nest...' },
+        { start: 55.0,  end: 59.8,  text: 'One sharp pain on her neck… and everything went quiet.' },
+
+        // Scene 5: Empty Abyss & Bioluminescent Axolotl (1:02 - 1:17)
+        { start: 63.0,  end: 68.8,  text: 'When she woke up, the ocean was dark and empty. Her neck ached, and all she wanted was home.' },
+        { start: 69.5,  end: 76.2,  text: 'A glowing cyan spirit descended from the abyss, gently guiding her through the silent deep.' },
+
+        // Scene 6: The Water-Mirror of Truth (1:17 - 1:34)
+        { start: 78.0,  end: 84.0,  text: 'Through a shimmering water-mirror, she saw her parents weeping—and realized she was never going home.' },
+        { start: 84.7,  end: 88.8,  text: 'At first, betrayal burned. Then the ripples cleared...' },
+        { start: 89.3,  end: 93.5,  text: 'Her friend wasn’t a monster. He was a prisoner, bruised and drowning in guilt.' },
+
+        // Scene 7: Nine Quiet Tides — Acceptance (1:34 - 1:47)
+        { start: 95.0,  end: 100.6, text: 'The stormy waters softened into nine quiet tides of glowing light.' },
+        { start: 101.2, end: 106.4, text: 'Letting go of her anger, she found quiet peace—and asked for one last farewell.' },
+
+        // Scene 8: The Golden Dream — Daijoubu yo (1:47 - 2:03)
+        { start: 108.0, end: 112.6, text: 'At the final tide, she visited his dream, glowing in serene golden light.' },
+        { start: 113.1, end: 122.4, text: '“Daijoubu yo… It’s okay. I had a good life. I hope you find one too.”', gold: true },
+
+        // Scene 9: The Orca Reckoning & Open Sea (2:03 - 2:18)
+        { start: 123.8, end: 130.0, text: 'Freed from his guilt, he led the grieving Orcas straight into the dark hammerhead nest.' },
+        { start: 130.6, end: 136.8, text: 'Carrying her memory, he swam into the sunlit open sea—to explore the world for both of them.' }
+      ];
+
+      // --- Engine State ---
+      const state = {
+        mode: 'intro', // 'intro' | 'playing' | 'paused' | 'ended'
+        time: 0,
+        lastTimestamp: 0,
+        muted: false,
+        freeOrbit: false,
+        hudTimeout: null,
+        isScrubbing: false,
+        activeSubtitleIdx: -1,
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        orbitYaw: 0,
+        orbitPitch: 0.08,
+        orbitDist: 15,
+        mouseNormX: 0,
+        mouseNormY: 0
+      };
+
+      // --- Math Utilities ---
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+
+      // Deterministic seabed height query so resting characters NEVER sink into sand
+      function getSeabedY(x, z) {
+        return Math.sin(x * 0.12) * Math.cos(z * 0.11) * 0.65 +
+               Math.sin(x * 0.35 + z * 0.28) * 0.14 - 4.2;
+      }
+
+      // =====================================================================
+      // PROCEDURAL WEB AUDIO API 9-SCENE ORCHESTRAL SCORE
+      // =====================================================================
+      class CinematicAudio {
+        constructor() {
+          this.ctx = null;
+          this.master = null;
+          this.musicBus = null;
+          this.sfxBus = null;
+          this.droneGain = null;
+          this.droneFilter = null;
+          this.droneOsc1 = null;
+          this.droneOsc2 = null;
+          this.initialized = false;
+          this.lastStep = -1;
+          this.lastHeartbeat = -1;
+          this.triggeredAmbush = false;
+          this.triggeredOrca1 = false;
+          this.triggeredOrca2 = false;
+        }
+
+        init() {
+          if (this.initialized) {
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            return;
+          }
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+
+            this.master = this.ctx.createGain();
+            this.master.gain.value = state.muted ? 0 : 0.78;
+            this.master.connect(this.ctx.destination);
+
+            const delay = this.ctx.createDelay(1.4);
+            delay.delayTime.value = 0.42;
+            const fb = this.ctx.createGain();
+            fb.gain.value = 0.44;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 1850;
+            delay.connect(lp);
+            lp.connect(fb);
+            fb.connect(delay);
+            lp.connect(this.master);
+
+            this.musicBus = this.ctx.createGain();
+            this.musicBus.gain.value = 0.72;
+            this.musicBus.connect(this.master);
+            this.musicBus.connect(delay);
+
+            this.sfxBus = this.ctx.createGain();
+            this.sfxBus.gain.value = 0.88;
+            this.sfxBus.connect(this.master);
+            this.sfxBus.connect(delay);
+
+            this.droneGain = this.ctx.createGain();
+            this.droneGain.gain.value = 0;
+            this.droneFilter = this.ctx.createBiquadFilter();
+            this.droneFilter.type = 'lowpass';
+            this.droneFilter.frequency.value = 180;
+
+            this.droneOsc1 = this.ctx.createOscillator();
+            this.droneOsc1.type = 'sine';
+            this.droneOsc1.frequency.value = 65.41;
+            this.droneOsc2 = this.ctx.createOscillator();
+            this.droneOsc2.type = 'triangle';
+            this.droneOsc2.frequency.value = 98.0;
+
+            this.droneOsc1.connect(this.droneFilter);
+            this.droneOsc2.connect(this.droneFilter);
+            this.droneFilter.connect(this.droneGain);
+            this.droneGain.connect(this.master);
+            this.droneOsc1.start();
+            this.droneOsc2.start();
+
+            this.initialized = true;
+          } catch (e) {
+            // Audio context unavailable
+          }
+        }
+
+        setMuted(muted) {
+          if (!this.initialized || !this.master) return;
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setTargetAtTime(muted ? 0 : 0.78, now, 0.06);
+        }
+
+        resetTriggers(t) {
+          this.lastStep = Math.floor(t * 2) - 1;
+          this.lastHeartbeat = Math.floor(t) - 1;
+          this.triggeredAmbush = t > 59.3;
+          this.triggeredOrca1 = t > 123.6;
+          this.triggeredOrca2 = t > 126.8;
+        }
+
+        playNote(freq, duration, volume = 0.11, type = 'sine', attack = 0.025, filterFreq = 2600) {
+          if (!this.initialized || state.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const flt = this.ctx.createBiquadFilter();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          flt.type = 'lowpass';
+          flt.frequency.setValueAtTime(filterFreq, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(volume, now + attack);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(flt);
+          flt.connect(g);
+          g.connect(this.musicBus);
+          osc.start(now);
+          osc.stop(now + duration + 0.06);
+        }
+
+        playChord(freqs, duration, volume = 0.058, filterFreq = 1350) {
+          freqs.forEach((f, i) => {
+            this.playNote(f, duration, volume, i % 2 === 0 ? 'triangle' : 'sine', 0.55, filterFreq);
+          });
+        }
+
+        playHeartbeat(intensity = 1.0) {
+          if (!this.initialized || state.muted) return;
+          const now = this.ctx.currentTime;
+          const thump = (offset, f0, vol) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f0, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(26, now + offset + 0.22);
+            g.gain.setValueAtTime(0.001, now + offset);
+            g.gain.linearRampToValueAtTime(vol * intensity, now + offset + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.26);
+            osc.connect(g);
+            g.connect(this.sfxBus);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.3);
+          };
+          thump(0, 72, 0.36);
+          thump(0.2, 54, 0.24);
+        }
+
+        playImpactBoom() {
+          if (!this.initialized || state.muted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const flt = this.ctx.createBiquadFilter();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(115, now);
+          osc.frequency.exponentialRampToValueAtTime(22, now + 1.0);
+          flt.type = 'lowpass';
+          flt.frequency.setValueAtTime(420, now);
+          flt.frequency.exponentialRampToValueAtTime(50, now + 1.0);
+          g.gain.setValueAtTime(0.56, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+          osc.connect(flt);
+          flt.connect(g);
+          g.connect(this.sfxBus);
+          osc.start(now);
+          osc.stop(now + 1.2);
+          this.playNote(1760, 2.8, 0.028, 'sine', 0.06, 3000);
+        }
+
+        playOrcaCall(pitch = 1.0) {
+          if (!this.initialized || state.muted) return;
+          const now = this.ctx.currentTime;
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const bp = this.ctx.createBiquadFilter();
+          osc1.type = 'sawtooth';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(210 * pitch, now);
+          osc1.frequency.exponentialRampToValueAtTime(530 * pitch, now + 0.65);
+          osc1.frequency.exponentialRampToValueAtTime(275 * pitch, now + 2.05);
+          osc2.frequency.setValueAtTime(420 * pitch, now);
+          osc2.frequency.exponentialRampToValueAtTime(1060 * pitch, now + 0.65);
+          osc2.frequency.exponentialRampToValueAtTime(530 * pitch, now + 2.05);
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(680 * pitch, now);
+          bp.Q.value = 3.0;
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.19, now + 0.32);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 2.3);
+          osc1.connect(bp);
+          osc2.connect(bp);
+          bp.connect(g);
+          g.connect(this.sfxBus);
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 2.4);
+          osc2.stop(now + 2.4);
+        }
+
+        update(t, isPlaying) {
+          if (!this.initialized) return;
+          const now = this.ctx.currentTime;
+          if (!isPlaying || state.muted) {
+            this.droneGain.gain.setTargetAtTime(0, now, 0.15);
+            return;
+          }
+
+          let dVol = 0.036, dFreq = 65.41, dFlt = 190;
+          if (t < 16) { dVol = 0.035; dFreq = 65.41; dFlt = 185; }
+          else if (t < 32) { dVol = 0.032; dFreq = 73.42; dFlt = 240; }
+          else if (t < 47) { dVol = 0.038; dFreq = 65.41; dFlt = 220; }
+          else if (t < 62) { dVol = t > 59.8 ? 0.008 : 0.145; dFreq = 46.25; dFlt = 260; }
+          else if (t < 77) { dVol = 0.068; dFreq = 55.0; dFlt = 145; }
+          else if (t < 94) { dVol = (t > 84.5 && t < 88.8) ? 0.115 : 0.062; dFreq = 49.0; dFlt = 195; }
+          else if (t < 107) { dVol = 0.056; dFreq = 65.41; dFlt = 210; }
+          else if (t < 123) { dVol = 0.062; dFreq = 65.41; dFlt = 250; }
+          else { dVol = t < 130 ? 0.098 : 0.076; dFreq = t < 130 ? 58.27 : 73.42; dFlt = 340; }
+
+          this.droneGain.gain.setTargetAtTime(dVol, now, 0.25);
+          this.droneOsc1.frequency.setTargetAtTime(dFreq, now, 0.3);
+          this.droneOsc2.frequency.setTargetAtTime(dFreq * 1.5, now, 0.3);
+          this.droneFilter.frequency.setTargetAtTime(dFlt, now, 0.25);
+
+          // Special SFX cues
+          if (t >= 48.0 && t < 59.2) {
+            const rate = t > 54.5 ? 1.65 : 1.05;
+            const hb = Math.floor(t * rate);
+            if (hb !== this.lastHeartbeat) {
+              this.lastHeartbeat = hb;
+              this.playHeartbeat(t > 54.5 ? 1.18 : 0.8);
+            }
+          }
+          if (t >= 59.2 && !this.triggeredAmbush) {
+            this.triggeredAmbush = true;
+            this.playImpactBoom();
+          }
+          if (t >= 123.5 && !this.triggeredOrca1) {
+            this.triggeredOrca1 = true;
+            this.playOrcaCall(0.94);
+          }
+          if (t >= 126.7 && !this.triggeredOrca2) {
+            this.triggeredOrca2 = true;
+            this.playOrcaCall(1.22);
+          }
+
+          const step = Math.floor(t * 2.0);
+          if (step === this.lastStep) return;
+          this.lastStep = step;
+
+          if (t < 16.0) {
+            const harp = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0];
+            this.playNote(harp[step % harp.length], 2.1, 0.095, 'sine', 0.03, 2400);
+            if (step % 8 === 0) this.playChord([130.81, 196.0, 261.63], 4.2, 0.05, 1100);
+          } else if (t < 32.0) {
+            const cautious = t > 27.5;
+            const reef = cautious
+              ? [293.66, 329.63, 261.63, 246.94, 220.0, 246.94]
+              : [329.63, 392.0, 440.0, 523.25, 587.33, 523.25, 440.0, 392.0];
+            this.playNote(reef[step % reef.length], cautious ? 1.6 : 0.65, 0.1, 'triangle', 0.01, cautious ? 1400 : 3200);
+            if (!cautious && step % 2 === 1) {
+              this.playNote(reef[(step + 2) % reef.length] * 2, 0.45, 0.055, 'sine', 0.01, 3600);
+            }
+          } else if (t < 47.0) {
+            const duet = [261.63, 329.63, 392.0, 493.88, 523.25, 440.0, 392.0, 329.63];
+            const f = duet[step % duet.length];
+            this.playNote(f, 1.9, 0.1, 'triangle', 0.02, 2600);
+            if (step % 4 === 0) this.playNote(f * 1.5, 2.3, 0.06, 'sine', 0.06, 3200);
+            if (step % 8 === 0) {
+              const ch = [[130.81, 196, 261.63], [174.61, 220, 261.63], [196, 246.94, 293.66]];
+              this.playChord(ch[Math.floor(step / 8) % ch.length], 4.2, 0.052, 1250);
+            }
+          } else if (t < 59.0) {
+            if (step % 3 === 0) {
+              const dark = [146.83, 155.56, 138.59, 130.81];
+              this.playNote(dark[step % dark.length], 2.0, 0.088, 'sawtooth', 0.08, 440);
+            }
+          } else if (t >= 62.5 && t < 77.0) {
+            const chimes = [523.25, 659.25, 783.99, 987.77, 1046.5, 783.99, 659.25, 587.33];
+            if (step % 2 === 0 || t > 68.5) {
+              this.playNote(chimes[step % chimes.length], 3.1, t > 68.5 ? 0.082 : 0.048, 'sine', 0.04, 3800);
+            }
+            if (step % 8 === 0) this.playChord([110, 164.81, 261.63, 329.63], 4.6, 0.052, 1100);
+          } else if (t >= 77.0 && t < 94.0) {
+            const angry = t >= 84.5 && t <= 88.8;
+            const mel = [440, 392, 349.23, 329.63, 293.66, 329.63, 349.23, 261.63];
+            if (step % 2 === 0) {
+              this.playNote(mel[step % mel.length] * (angry ? 0.5 : 1), 2.3, angry ? 0.1 : 0.08, angry ? 'sawtooth' : 'triangle', 0.04, angry ? 760 : 1850);
+            }
+            if (step % 8 === 0) {
+              this.playChord(angry ? [110, 130.81, 155.56] : [110, 130.81, 164.81, 220], 4.5, 0.062, 1200);
+            }
+          } else if (t >= 94.0 && t < 107.0) {
+            // Scene 7: Serene acceptance flowing chords
+            const calm = [329.63, 392.0, 493.88, 523.25, 659.25, 523.25, 493.88, 392.0];
+            this.playNote(calm[step % calm.length], 2.8, 0.075, 'sine', 0.05, 2800);
+            if (step % 8 === 0) this.playChord([130.81, 196.0, 246.94, 329.63], 4.8, 0.065, 1650);
+          } else if (t >= 107.0 && t < 123.0) {
+            // Scene 8: Soaring golden dream ("Daijoubu yo")
+            const gold = [261.63, 329.63, 392, 523.25, 659.25, 783.99, 659.25, 523.25];
+            this.playNote(gold[step % gold.length], 3.0, 0.085, 'sine', 0.05, 3600);
+            if (step % 6 === 0) {
+              const gc = [[174.61, 220, 261.63, 329.63], [196, 246.94, 293.66, 392], [130.81, 196, 261.63, 329.63]];
+              this.playChord(gc[Math.floor(step / 6) % gc.length], 4.6, 0.078, 2300);
+            }
+          } else if (t >= 123.0 && t < 130.0) {
+            const rec = [146.83, 220, 293.66, 349.23, 293.66, 220];
+            this.playNote(rec[step % rec.length], 1.8, 0.095, 'sawtooth', 0.04, 1020);
+            if (step % 6 === 0) this.playChord([146.83, 220, 293.66, 349.23], 3.8, 0.082, 1650);
+          } else if (t >= 130.0 && t < 136.8) {
+            const fin = [293.66, 369.99, 440, 587.33, 739.99, 880, 739.99, 587.33];
+            this.playNote(fin[step % fin.length], 2.7, 0.094, 'triangle', 0.03, 3500);
+            if (step % 6 === 0) {
+              const fc = [[146.83, 220, 293.66, 369.99], [196, 246.94, 293.66, 392], [164.81, 220, 277.18, 329.63], [146.83, 220, 293.66, 440]];
+              this.playChord(fc[Math.floor(step / 6) % fc.length], 4.8, 0.09, 2700);
+            }
+          }
+        }
+      }
+
+      const audio = new CinematicAudio();
+
+      // =====================================================================
+      // HIGH-RESOLUTION PROCEDURAL PBR TEXTURES (ALBEDO + BUMP)
+      // =====================================================================
+      function createGlowTexture(innerHex, midHex, outerRgba) {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+        grad.addColorStop(0, innerHex);
+        grad.addColorStop(0.35, midHex);
+        grad.addColorStop(1, outerRgba);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // Unified Dual-Atlas Stingray PBR Texture:
+      // Left half (u: 0..0.5) = Dorsal spotted blue-grey skin
+      // Right half (u: 0.5..1.0) = Smooth cream-white ventral belly + subtle gill slits
+      function createStingrayPBR(isParent = false) {
+        const w = 1024, h = 512;
+        const diffC = document.createElement('canvas');
+        diffC.width = w; diffC.height = h;
+        const dg = diffC.getContext('2d');
+
+        // --- LEFT HALF: DORSAL SPOTTED SKIN ---
+        const dGrad = dg.createRadialGradient(256, 215, 22, 256, 256, 265);
+        if (isParent) {
+          dGrad.addColorStop(0, '#5a8ea8');
+          dGrad.addColorStop(0.55, '#3b6a84');
+          dGrad.addColorStop(1, '#1d4056');
+        } else {
+          dGrad.addColorStop(0, '#8ad7f0');
+          dGrad.addColorStop(0.52, '#4d9bbf');
+          dGrad.addColorStop(1, '#266184');
+        }
+        dg.fillStyle = dGrad;
+        dg.fillRect(0, 0, 512, 512);
+
+        // Organic blue-spotted ocelli across dorsal wings
+        for (let i = 0; i < 74; i++) {
+          const sx = 54 + ((i * 73) % 404);
+          const sy = 56 + ((i * 137) % 400);
+          const sr = 5 + (i % 9);
+          if (Math.hypot(sx - 256, sy - 256) > 224) continue;
+          const sg = dg.createRadialGradient(sx, sy, 1, sx, sy, sr);
+          sg.addColorStop(0, isParent ? 'rgba(176, 228, 246, 0.56)' : 'rgba(232, 252, 255, 0.78)');
+          sg.addColorStop(0.65, isParent ? 'rgba(92, 162, 198, 0.24)' : 'rgba(128, 222, 250, 0.36)');
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          dg.fillStyle = sg;
+          dg.beginPath();
+          dg.arc(sx, sy, sr, 0, Math.PI * 2);
+          dg.fill();
+        }
+
+        // Subtle dorsal spine ridge shading
+        const spGrad = dg.createLinearGradient(236, 0, 276, 0);
+        spGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        spGrad.addColorStop(0.5, 'rgba(10, 32, 52, 0.25)');
+        spGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        dg.fillStyle = spGrad;
+        dg.fillRect(236, 60, 40, 400);
+
+        // --- RIGHT HALF: CREAM-WHITE VENTRAL BELLY ---
+        const vGrad = dg.createRadialGradient(768, 256, 30, 768, 256, 256);
+        vGrad.addColorStop(0, '#f8fbf9');
+        vGrad.addColorStop(0.72, '#e6eff0');
+        vGrad.addColorStop(1, '#b8d2dc');
+        dg.fillStyle = vGrad;
+        dg.fillRect(512, 0, 512, 512);
+
+        // Subtle ventral gill slits & cute mouth curve
+        dg.strokeStyle = 'rgba(120, 148, 164, 0.45)';
+        dg.lineWidth = 3;
+        for (const dir of [-1, 1]) {
+          for (let g = 0; g < 5; g++) {
+            dg.beginPath();
+            dg.moveTo(768 + dir * 24, 196 + g * 14);
+            dg.lineTo(768 + dir * 48, 200 + g * 14);
+            dg.stroke();
+          }
+        }
+        dg.beginPath();
+        dg.arc(768, 165, 22, 0.2, Math.PI - 0.2);
+        dg.stroke();
+
+        // Bump map (cartilaginous skin micro-grain + dorsal spine tubercles)
+        const bumpC = document.createElement('canvas');
+        bumpC.width = 512; bumpC.height = 256;
+        const bg = bumpC.getContext('2d');
+        bg.fillStyle = '#808080';
+        bg.fillRect(0, 0, 512, 256);
+        for (let i = 0; i < 2200; i++) {
+          const v = 116 + ((i * 31) % 30);
+          bg.fillStyle = `rgb(${v},${v},${v})`;
+          bg.fillRect((i * 53) % 512, (i * 97) % 256, 2, 2);
+        }
+        bg.fillStyle = '#b4b4b4';
+        for (let y = 50; y < 215; y += 10) {
+          bg.beginPath();
+          bg.arc(128, y, 2.8, 0, Math.PI * 2);
+          bg.fill();
+        }
+
+        const map = new THREE.CanvasTexture(diffC);
+        map.encoding = THREE.sRGBEncoding;
+        const bumpMap = new THREE.CanvasTexture(bumpC);
+        return { map, bumpMap };
+      }
+
+      // High-Detail Countershaded Hammerhead Shark PBR Texture
+      // U wraps radially around body (0 & 1 = dorsal top, 0.5 = ventral belly)
+      // V runs along length (0 = snout, 1 = tail tip)
+      function createSharkPBR(isRogue = false) {
+        const w = 512, h = 512;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d');
+
+        // Horizontal countershading across radial U:
+        // u = 0 (top), u = 0.25 (right flank), u = 0.5 (belly), u = 0.75 (left flank), u = 1.0 (top)
+        const grad = g.createLinearGradient(0, 0, w, 0);
+        if (isRogue) {
+          grad.addColorStop(0.0, '#16202b');
+          grad.addColorStop(0.24, '#243342');
+          grad.addColorStop(0.36, '#485968');
+          grad.addColorStop(0.5, '#8a9aa8');
+          grad.addColorStop(0.64, '#485968');
+          grad.addColorStop(0.76, '#243342');
+          grad.addColorStop(1.0, '#16202b');
+        } else {
+          grad.addColorStop(0.0, '#5a81a1');
+          grad.addColorStop(0.25, '#7fa5c4');
+          grad.addColorStop(0.37, '#cde0ee');
+          grad.addColorStop(0.5, '#f6fbff');
+          grad.addColorStop(0.63, '#cde0ee');
+          grad.addColorStop(0.75, '#7fa5c4');
+          grad.addColorStop(1.0, '#5a81a1');
+        }
+        g.fillStyle = grad;
+        g.fillRect(0, 0, w, h);
+
+        // 5 Sculpted Gill Slits on both left (u ~ 0.75) and right (u ~ 0.25) flanks near v ~ 0.22..0.34
+        g.strokeStyle = isRogue ? 'rgba(5, 10, 16, 0.9)' : 'rgba(26, 48, 68, 0.65)';
+        g.lineWidth = 4.2;
+        for (const flankX of [w * 0.26, w * 0.74]) {
+          for (let i = 0; i < 5; i++) {
+            const gy = 112 + i * 14;
+            g.beginPath();
+            g.moveTo(flankX - 24, gy);
+            g.quadraticCurveTo(flankX, gy + 5, flankX + 24, gy);
+            g.stroke();
+          }
+        }
+
+        // Battle scars on older teenage rogue hammerheads
+        if (isRogue) {
+          g.strokeStyle = 'rgba(155, 175, 192, 0.44)';
+          g.lineWidth = 3;
+          g.beginPath();
+          g.moveTo(85, 200); g.lineTo(145, 255);
+          g.moveTo(95, 192); g.lineTo(155, 245);
+          g.moveTo(360, 260); g.lineTo(410, 310);
+          g.stroke();
+        }
+
+        // Dermal denticle bump texture
+        const b = document.createElement('canvas');
+        b.width = 256; b.height = 256;
+        const bg = b.getContext('2d');
+        bg.fillStyle = '#808080';
+        bg.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2000; i++) {
+          const v = 115 + ((i * 29) % 28);
+          bg.fillStyle = `rgb(${v},${v},${v})`;
+          bg.fillRect((i * 47) % 256, (i * 83) % 256, 2, 1);
+        }
+
+        const map = new THREE.CanvasTexture(c);
+        map.encoding = THREE.sRGBEncoding;
+        const bumpMap = new THREE.CanvasTexture(b);
+        return { map, bumpMap };
+      }
+
+      function createStarfishPBR() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(128, 128, 12, 128, 128, 128);
+        grad.addColorStop(0, '#ff6838');
+        grad.addColorStop(0.6, '#e64222');
+        grad.addColorStop(1, '#b82814');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 256, 256);
+
+        const b = document.createElement('canvas');
+        b.width = 256; b.height = 256;
+        const bg = b.getContext('2d');
+        bg.fillStyle = '#707070';
+        bg.fillRect(0, 0, 256, 256);
+
+        for (let i = 0; i < 240; i++) {
+          const x = (i * 59) % 256;
+          const y = (i * 103) % 256;
+          const r = 2.2 + (i % 3);
+          g.fillStyle = 'rgba(255, 198, 130, 0.72)';
+          g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+          bg.fillStyle = '#e0e0e0';
+          bg.beginPath(); bg.arc(x, y, r, 0, Math.PI * 2); bg.fill();
+        }
+        const map = new THREE.CanvasTexture(c);
+        map.encoding = THREE.sRGBEncoding;
+        const bumpMap = new THREE.CanvasTexture(b);
+        return { map, bumpMap };
+      }
+
+      function createReefFishTexture(kind) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 128;
+        const g = c.getContext('2d');
+
+        if (kind === 'barJack') {
+          const gr = g.createLinearGradient(0, 0, 0, 128);
+          gr.addColorStop(0, '#44799e');
+          gr.addColorStop(0.24, '#79c2e8');
+          gr.addColorStop(0.35, '#193552');
+          gr.addColorStop(0.45, '#d6ebf7');
+          gr.addColorStop(1, '#f4fbff');
+          g.fillStyle = gr;
+          g.fillRect(0, 0, 256, 128);
+        } else if (kind === 'pilotFish') {
+          g.fillStyle = '#dbeefa';
+          g.fillRect(0, 0, 256, 128);
+          g.fillStyle = '#142a4a';
+          for (let x = 22; x < 236; x += 38) g.fillRect(x, 0, 18, 128);
+        } else if (kind === 'cleanerWrasse') {
+          const gr = g.createLinearGradient(0, 0, 0, 128);
+          gr.addColorStop(0, '#eef7ff');
+          gr.addColorStop(0.35, '#1c86ff');
+          gr.addColorStop(0.55, '#09111a');
+          gr.addColorStop(0.7, '#22a6ff');
+          gr.addColorStop(1, '#d8f4ff');
+          g.fillStyle = gr;
+          g.fillRect(0, 0, 256, 128);
+        } else {
+          const gr = g.createLinearGradient(0, 0, 256, 0);
+          gr.addColorStop(0, '#ff8e78');
+          gr.addColorStop(0.5, '#ff685c');
+          gr.addColorStop(1, '#ff9c82');
+          g.fillStyle = gr;
+          g.fillRect(0, 0, 256, 128);
+          g.fillStyle = 'rgba(255, 240, 232, 0.55)';
+          for (let x = 24; x < 240; x += 42) g.fillRect(x, 0, 8, 128);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createOrcaPBR() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = '#080e16';
+        g.fillRect(0, 0, 512, 256);
+
+        g.fillStyle = '#f2f9ff';
+        g.beginPath();
+        g.moveTo(0, 162);
+        g.quadraticCurveTo(220, 148, 350, 128);
+        g.quadraticCurveTo(420, 165, 512, 178);
+        g.lineTo(512, 256);
+        g.lineTo(0, 256);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = 'rgba(155, 178, 198, 0.48)';
+        g.beginPath();
+        g.ellipse(295, 92, 54, 24, -0.15, 0, Math.PI * 2);
+        g.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      const glowCyanTex = createGlowTexture('#ffffff', 'rgba(72, 248, 245, 0.68)', 'rgba(0, 180, 220, 0)');
+      const glowGoldTex = createGlowTexture('#fffef0', 'rgba(255, 218, 102, 0.75)', 'rgba(255, 170, 40, 0)');
+      const glowWhiteTex = createGlowTexture('#ffffff', 'rgba(220, 248, 255, 0.55)', 'rgba(180, 235, 255, 0)');
+      const stingyPBR = createStingrayPBR(false);
+      const parentPBR = createStingrayPBR(true);
+      const chuchuduPBR = createSharkPBR(false);
+      const roguePBR = createSharkPBR(true);
+      const starfishPBR = createStarfishPBR();
+      const barJackTex = createReefFishTexture('barJack');
+      const pilotFishTex = createReefFishTexture('pilotFish');
+      const cleanerWrasseTex = createReefFishTexture('cleanerWrasse');
+      const shrimpTex = createReefFishTexture('shrimp');
+      const orcaTex = createOrcaPBR();
+
+      // =====================================================================
+      // THREE.JS SCENE, CAMERA, RENDERER & LIGHTING RIG
+      // =====================================================================
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#0c96b8');
+      scene.fog = new THREE.FogExp2('#0c96b8', 0.02);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 240);
+      camera.position.set(0, 1.8, 15.5);
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.14;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        webglContainer.appendChild(renderer.domElement);
+      } catch (err) {
+        webglContainer.innerHTML = '<div style="color:#fff;padding:40px;text-align:center;">WebGL is required to view this 3D film.</div>';
+        return;
+      }
+
+      const hemiLight = new THREE.HemisphereLight('#a8f6ff', '#072a42', 1.25);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight('#fff8dc', 1.7);
+      sunLight.position.set(10, 28, 14);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 65;
+      sunLight.shadow.camera.left = -24;
+      sunLight.shadow.camera.right = 24;
+      sunLight.shadow.camera.top = 24;
+      sunLight.shadow.camera.bottom = -24;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight('#54eeff', 0.9);
+      rimLight.position.set(-12, 8, -14);
+      scene.add(rimLight);
+
+      const axolotlPointLight = new THREE.PointLight('#48f8f0', 0, 24, 1.4);
+      scene.add(axolotlPointLight);
+
+      const spiritPointLight = new THREE.PointLight('#ffd878', 0, 26, 1.35);
+      scene.add(spiritPointLight);
+
+      // =====================================================================
+      // EXPRESSIVE 3D EYE FACTORY (CORNEA, IRIS, EYELIDS, TEARS)
+      // =====================================================================
+      function createExpressiveEye3D(radius = 0.2, lidColor = '#5ca8c8') {
+        const group = new THREE.Group();
+
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(radius, 18, 16),
+          new THREE.MeshPhysicalMaterial({
+            color: '#061220',
+            roughness: 0.04,
+            metalness: 0.1,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04
+          })
+        );
+        group.add(ball);
+
+        const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+        const glint1 = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.3, 10, 10), glintMat);
+        glint1.position.set(-radius * 0.26, radius * 0.34, radius * 0.84);
+        group.add(glint1);
+
+        const glint2 = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.15, 8, 8), glintMat);
+        glint2.position.set(radius * 0.24, -radius * 0.22, radius * 0.88);
+        group.add(glint2);
+
+        const lidMat = new THREE.MeshPhysicalMaterial({
+          color: lidColor,
+          roughness: 0.35,
+          clearcoat: 0.65
+        });
+        const upperLid = new THREE.Mesh(
+          new THREE.SphereGeometry(radius * 1.13, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54),
+          lidMat
+        );
+        upperLid.rotation.x = -Math.PI * 0.56;
+        group.add(upperLid);
+
+        const tearMat = new THREE.MeshBasicMaterial({ color: '#d4f8ff', transparent: true, opacity: 0.0 });
+        const tear = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.34, 10, 10), tearMat);
+        tear.position.set(0, -radius * 1.0, radius * 0.65);
+        group.add(tear);
+
+        group.userData = { ball, upperLid, lidMat, tear, tearMat, radius };
+        return group;
+      }
+
+      function updateEyeMood(eyeGroup, mood, t, side = 1, lidHex = null) {
+        const u = eyeGroup.userData;
+        if (lidHex) u.lidMat.color.set(lidHex);
+
+        const blink = ((t * 0.65 + (side > 0 ? 0 : 0.02)) % 4.3) > 4.15 && mood !== 'fear' && mood !== 'angry';
+
+        let lidPitch = -Math.PI * 0.56;
+        let lidRoll = 0;
+        let tearOp = 0;
+
+        if (mood === 'serene' || mood === 'sleeping' || blink) {
+          lidPitch = 0.06;
+        } else if (mood === 'angry' || mood === 'determined' || mood === 'defiant') {
+          lidPitch = -0.34;
+          lidRoll = side * 0.42;
+        } else if (mood === 'sad' || mood === 'guilt' || mood === 'weeping' || mood === 'worried') {
+          lidPitch = -0.4;
+          lidRoll = -side * 0.36;
+          if (mood === 'weeping' || mood === 'guilt') {
+            tearOp = 0.9;
+            const cycle = (t * 0.9 + (side > 0 ? 0 : 0.45)) % 1;
+            u.tear.position.y = -u.radius * (0.9 + cycle * 2.5);
+            u.tear.scale.setScalar(1 - cycle * 0.45);
+          }
+        } else if (mood === 'fear') {
+          lidPitch = -Math.PI * 0.68;
+          u.ball.scale.setScalar(1.1);
+        } else {
+          u.ball.scale.setScalar(1.0);
+        }
+
+        u.upperLid.rotation.x = lerp(u.upperLid.rotation.x, lidPitch, 0.2);
+        u.upperLid.rotation.z = lerp(u.upperLid.rotation.z, lidRoll, 0.2);
+        u.tearMat.opacity = tearOp;
+      }
+
+      // =====================================================================
+      // 1. UNIFIED WATERTIGHT FLEXIBLE 3D STINGRAY (ZERO WING/BASE PIERCING)
+      // Single continuous closed mesh: dorsal spotted skin + cream belly +
+      // unified traveling wave flexing BOTH central spine and outer wings
+      // =====================================================================
+      function evalStingrayThickness(nx, nz) {
+        const edge = Math.sqrt(Math.max(0.0, 1.0 - nx * nx)) * Math.sqrt(Math.max(0.0, 1.0 - nz * nz));
+        const bodyDome = Math.exp(-nx * nx * 4.8) * Math.pow(Math.max(0.0, 1.0 - nz * nz), 0.68) * 0.42;
+        const ridge = Math.exp(-nx * nx * 24.0) * Math.max(0.0, 1.0 - nz * nz) * 0.08;
+        const wingThick = edge * 0.085;
+        return {
+          yTop: bodyDome + ridge + wingThick,
+          yBot: -(bodyDome * 0.32 + wingThick * 0.52)
+        };
+      }
+
+      function evalStingrayWave(bx, bz, t, flapFreq, flapAmp, touchNeck) {
+        const wingRatio = clamp(Math.abs(bx) / 2.25, 0, 1);
+        const wingBlend = smoothstep(0.06, 0.94, wingRatio);
+        // Smooth organic flex along central body/spine
+        const spineWave = Math.sin(t * flapFreq - bz * 1.1) * (flapAmp * 0.22) * smoothstep(-1.5, 1.4, bz);
+        // Fluid traveling wave blending seamlessly from spine into outer pectoral wings
+        const wingWave = Math.sin(t * flapFreq - bz * 1.55 - wingRatio * 1.75) * flapAmp * Math.pow(wingBlend, 1.12);
+        let dy = spineWave + wingWave;
+        let dx = 0;
+        if (touchNeck && bx > 0.35) {
+          dy += 0.28 * wingBlend;
+          dx = -bx * 0.22 * wingBlend;
+        }
+        return { dx, dy };
+      }
+
+      function createStingray3D(isParent = false) {
+        const root = new THREE.Group();
+        const pbr = isParent ? parentPBR : stingyPBR;
+
+        // Build ONE continuous watertight double-sided BufferGeometry (dorsal + ventral stitched at rim)
+        const segX = 34;
+        const segZ = 26;
+        const cols = segX + 1;
+        const rows = segZ + 1;
+        const gridCount = cols * rows;
+        const totalVerts = gridCount * 2;
+
+        const positions = new Float32Array(totalVerts * 3);
+        const basePos = new Float32Array(totalVerts * 3);
+        const uvs = new Float32Array(totalVerts * 2);
+        const indices = [];
+
+        for (let iz = 0; iz <= segZ; iz++) {
+          const vz = iz / segZ; // 0 (snout) -> 1 (tail root)
+          const nz = vz * 2 - 1;
+          const span = Math.pow(Math.max(0.002, Math.sin(Math.pow(vz, 0.76) * Math.PI)), 0.72);
+          const z = nz * 1.75;
+
+          for (let ix = 0; ix <= segX; ix++) {
+            const vx = ix / segX;
+            const nx = vx * 2 - 1;
+            const x = nx * 2.25 * span;
+            const { yTop, yBot } = evalStingrayThickness(nx, nz);
+
+            // Dorsal vertex (index 0 .. gridCount-1) -> left half of texture atlas (u: 0..0.5)
+            const topIdx = iz * cols + ix;
+            positions[topIdx * 3] = x;
+            positions[topIdx * 3 + 1] = yTop;
+            positions[topIdx * 3 + 2] = z;
+            basePos[topIdx * 3] = x;
+            basePos[topIdx * 3 + 1] = yTop;
+            basePos[topIdx * 3 + 2] = z;
+            uvs[topIdx * 2] = vx * 0.49;
+            uvs[topIdx * 2 + 1] = 1.0 - vz;
+
+            // Ventral vertex (index gridCount .. 2*gridCount-1) -> right half of texture atlas (u: 0.5..1.0)
+            const botIdx = gridCount + topIdx;
+            positions[botIdx * 3] = x;
+            positions[botIdx * 3 + 1] = yBot;
+            positions[botIdx * 3 + 2] = z;
+            basePos[botIdx * 3] = x;
+            basePos[botIdx * 3 + 1] = yBot;
+            basePos[botIdx * 3 + 2] = z;
+            uvs[botIdx * 2] = 0.51 + vx * 0.49;
+            uvs[botIdx * 2 + 1] = 1.0 - vz;
+          }
+        }
+
+        // Triangulate dorsal surface (CCW upward normals) & ventral surface (CCW downward normals)
+        for (let iz = 0; iz < segZ; iz++) {
+          for (let ix = 0; ix < segX; ix++) {
+            const a = iz * cols + ix;
+            const b = a + 1;
+            const c = a + cols;
+            const d = c + 1;
+            indices.push(a, c, b, b, c, d);
+
+            const ba = gridCount + a;
+            const bb = gridCount + b;
+            const bc = gridCount + c;
+            const bd = gridCount + d;
+            indices.push(ba, bb, bc, bb, bd, bc);
+          }
+        }
+
+        const bodyGeo = new THREE.BufferGeometry();
+        bodyGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        bodyGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        bodyGeo.setIndex(indices);
+        bodyGeo.computeVertexNormals();
+
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+          map: pbr.map,
+          bumpMap: pbr.bumpMap,
+          bumpScale: 0.032,
+          color: '#ffffff',
+          emissive: '#082c42',
+          emissiveIntensity: 0.18,
+          roughness: 0.26,
+          metalness: 0.04,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.12,
+          transparent: true,
+          opacity: 1.0
+        });
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        bodyMesh.castShadow = true;
+        bodyMesh.receiveShadow = true;
+        root.add(bodyMesh);
+
+        // Articulated tapered whip tail with small dorsal barb (root dynamically tracks spine!)
+        const tailRoot = new THREE.Group();
+        root.add(tailRoot);
+        const tailSegs = [];
+        let parent = tailRoot;
+        for (let i = 0; i < 7; i++) {
+          const segPivot = new THREE.Group();
+          segPivot.position.set(0, 0, i === 0 ? 0.0 : 0.46);
+          const rTop = 0.14 * Math.pow(1 - i / 8, 1.15);
+          const rBot = 0.14 * Math.pow(1 - (i + 1) / 8, 1.15);
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rBot, rTop, 0.5, 10), bodyMat);
+          cyl.rotation.x = Math.PI / 2;
+          cyl.position.z = 0.24;
+          segPivot.add(cyl);
+
+          if (i === 1) {
+            const barb = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.38, 6), bodyMat);
+            barb.position.set(0, 0.1, 0.22);
+            barb.rotation.x = 1.05;
+            segPivot.add(barb);
+          }
+          parent.add(segPivot);
+          tailSegs.push(segPivot);
+          parent = segPivot;
+        }
+
+        // Raised expressive 3D eyes + anatomical spiracles (dynamically follow dorsal spine!)
+        const lidCol = isParent ? '#447692' : '#64b8d8';
+        const eyeL = createExpressiveEye3D(isParent ? 0.17 : 0.19, lidCol);
+        eyeL.rotation.y = -0.26;
+        const eyeR = createExpressiveEye3D(isParent ? 0.17 : 0.19, lidCol);
+        eyeR.rotation.y = 0.26;
+        root.add(eyeL, eyeR);
+
+        const spirMat = new THREE.MeshStandardMaterial({ color: '#17384d', roughness: 0.6 });
+        const spirL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), spirMat);
+        spirL.scale.set(1.2, 0.35, 0.8);
+        const spirR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), spirMat);
+        spirR.scale.set(1.2, 0.35, 0.8);
+        root.add(spirL, spirR);
+
+        // Subtle neck-ache glow pulse (Scenes 5-6)
+        const acheSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: glowCyanTex,
+            color: '#7ef8ff',
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        acheSprite.scale.set(1.1, 1.1, 1);
+        root.add(acheSprite);
+
+        // Radiant Golden Spirit Halo (Scene 8)
+        const spiritHalo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: glowGoldTex,
+            color: '#ffe896',
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        spiritHalo.scale.set(7.8, 7.8, 1);
+        root.add(spiritHalo);
+
+        root.userData = {
+          bodyGeo, basePos, bodyMat, tailRoot, tailSegs,
+          eyeL, eyeR, spirL, spirR, acheSprite, spiritHalo, isParent
+        };
+        return root;
+      }
+
+      function updateStingray(ray, t, opts = {}) {
+        const {
+          mood = 'happy',
+          touchNeck = false,
+          spirit = 0,
+          alpha = 1
+        } = opts;
+        const u = ray.userData;
+        const pos = u.bodyGeo.attributes.position;
+        const base = u.basePos;
+
+        const flapFreq = u.isParent ? 2.7 : (mood === 'fear' ? 7.6 : (mood === 'happy' || mood === 'defiant' ? 4.4 : 2.5));
+        const flapAmp = mood === 'lost' || mood === 'weeping' ? 0.22 : (u.isParent ? 0.34 : 0.44);
+
+        // Unified deformation: dorsal & ventral vertices deform by identical wave -> zero piercing
+        for (let i = 0; i < pos.count; i++) {
+          const bx = base[i * 3];
+          const by = base[i * 3 + 1];
+          const bz = base[i * 3 + 2];
+          const { dx, dy } = evalStingrayWave(bx, bz, t, flapFreq, flapAmp, touchNeck);
+          pos.setXYZ(i, bx + dx, by + dy, bz);
+        }
+        pos.needsUpdate = true;
+        u.bodyGeo.computeVertexNormals();
+
+        // Dynamically track exact deformed dorsal spine height & slope for eyes, spiracles, and tail root
+        const eyeZ = -0.68;
+        const eyeNZ = eyeZ / 1.75;
+        const eyeSpan = Math.pow(Math.max(0.002, Math.sin(Math.pow((eyeNZ + 1) * 0.5, 0.76) * Math.PI)), 0.72);
+        const eyeX = 0.44;
+        const eyeNX = eyeX / (2.25 * eyeSpan);
+        const eyeBaseY = evalStingrayThickness(eyeNX, eyeNZ).yTop;
+        const eyeWaveL = evalStingrayWave(-eyeX, eyeZ, t, flapFreq, flapAmp, false);
+        const eyeWaveR = evalStingrayWave(eyeX, eyeZ, t, flapFreq, flapAmp, touchNeck);
+
+        u.eyeL.position.set(-eyeX + eyeWaveL.dx, eyeBaseY + eyeWaveL.dy + 0.07, eyeZ);
+        u.eyeR.position.set(eyeX + eyeWaveR.dx, eyeBaseY + eyeWaveR.dy + 0.07, eyeZ);
+
+        const spirZ = -0.44;
+        const spirBaseY = evalStingrayThickness(0.24, spirZ / 1.75).yTop;
+        const spirWL = evalStingrayWave(-0.5, spirZ, t, flapFreq, flapAmp, false);
+        const spirWR = evalStingrayWave(0.5, spirZ, t, flapFreq, flapAmp, touchNeck);
+        u.spirL.position.set(-0.5 + spirWL.dx, spirBaseY + spirWL.dy + 0.01, spirZ);
+        u.spirR.position.set(0.5 + spirWR.dx, spirBaseY + spirWR.dy + 0.01, spirZ);
+
+        const tailZ = 1.62;
+        const tailWave = evalStingrayWave(0, tailZ, t, flapFreq, flapAmp, false);
+        const tailWavePrev = evalStingrayWave(0, tailZ - 0.12, t, flapFreq, flapAmp, false);
+        const tailSlope = Math.atan2(tailWave.dy - tailWavePrev.dy, 0.12);
+        u.tailRoot.position.set(0, tailWave.dy + 0.04, tailZ);
+        u.tailRoot.rotation.x = -tailSlope * 0.85;
+
+        u.tailSegs.forEach((seg, idx) => {
+          seg.rotation.y = Math.sin(t * flapFreq - idx * 0.62) * 0.17;
+          seg.rotation.x = Math.cos(t * flapFreq * 0.8 - idx * 0.48) * 0.06;
+        });
+
+        const acheW = evalStingrayWave(0.18, -0.22, t, flapFreq, flapAmp, touchNeck);
+        u.acheSprite.position.set(0.18 + acheW.dx, 0.56 + acheW.dy, -0.22);
+
+        const skinCol = new THREE.Color('#ffffff').lerp(new THREE.Color('#fff2b2'), spirit);
+        const emCol = new THREE.Color('#082c42').lerp(new THREE.Color('#ffd366'), spirit);
+        u.bodyMat.color.copy(skinCol);
+        u.bodyMat.emissive.copy(emCol);
+        u.bodyMat.emissiveIntensity = lerp(0.18, 1.45, spirit);
+        u.bodyMat.opacity = alpha * lerp(1.0, 0.86, spirit);
+
+        u.spiritHalo.material.opacity = spirit * alpha * (0.74 + 0.18 * Math.sin(t * 3.0));
+        u.acheSprite.material.opacity = touchNeck ? (0.45 + 0.35 * Math.sin(t * 5.2)) * alpha : 0;
+
+        const lidHex = spirit > 0.5 ? '#ffe89c' : (u.isParent ? '#447692' : '#64b8d8');
+        updateEyeMood(u.eyeL, spirit > 0.5 ? 'serene' : mood, t, -1, lidHex);
+        updateEyeMood(u.eyeR, spirit > 0.5 ? 'serene' : mood, t, 1, lidHex);
+      }
+
+      // =====================================================================
+      // 2. REEF FRIENDS CREW (STARFISH, BAR JACKS, PILOT FISH, WRASSES, SHRIMP)
+      // =====================================================================
+      function createStarfish3D() {
+        const root = new THREE.Group();
+        const mat = new THREE.MeshPhysicalMaterial({
+          map: starfishPBR.map,
+          bumpMap: starfishPBR.bumpMap,
+          bumpScale: 0.08,
+          roughness: 0.52,
+          clearcoat: 0.35
+        });
+
+        const disc = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat);
+        disc.scale.set(1, 0.48, 1);
+        root.add(disc);
+
+        const arms = [];
+        for (let i = 0; i < 5; i++) {
+          const angle = (i / 5) * Math.PI * 2;
+          const armPivot = new THREE.Group();
+          armPivot.rotation.y = angle;
+          const armGeo = new THREE.ConeGeometry(0.24, 1.18, 12, 6);
+          armGeo.rotateX(Math.PI / 2);
+          armGeo.scale(1, 0.52, 1);
+          const arm = new THREE.Mesh(armGeo, mat);
+          arm.position.set(0, 0, 0.62);
+          armPivot.add(arm);
+          root.add(armPivot);
+          arms.push(armPivot);
+        }
+
+        const eL = createExpressiveEye3D(0.08, '#e84828');
+        eL.position.set(-0.14, 0.22, 0.12);
+        const eR = createExpressiveEye3D(0.08, '#e84828');
+        eR.position.set(0.14, 0.22, 0.12);
+        root.add(eL, eR);
+
+        root.userData = { arms, eL, eR };
+        return root;
+      }
+
+      function createFusiformFish3D(kind) {
+        const root = new THREE.Group();
+        const isJack = kind === 'barJack';
+        const isPilot = kind === 'pilotFish';
+        const isWrasse = kind === 'cleanerWrasse';
+
+        const tex = isJack ? barJackTex : (isPilot ? pilotFishTex : cleanerWrasseTex);
+        const mat = new THREE.MeshPhysicalMaterial({
+          map: tex,
+          roughness: isJack ? 0.16 : 0.25,
+          metalness: isJack ? 0.52 : 0.18,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.12
+        });
+
+        const pts = [
+          new THREE.Vector2(0.001, -0.82),
+          new THREE.Vector2(0.16, -0.58),
+          new THREE.Vector2(0.28, -0.18),
+          new THREE.Vector2(0.24, 0.28),
+          new THREE.Vector2(0.09, 0.68),
+          new THREE.Vector2(0.04, 0.82)
+        ];
+        const bodyGeo = new THREE.LatheGeometry(pts, 18);
+        bodyGeo.rotateX(Math.PI / 2);
+        bodyGeo.scale(isWrasse ? 0.42 : 0.55, isWrasse ? 0.72 : 1.05, isWrasse ? 1.18 : 1.0);
+        const body = new THREE.Mesh(bodyGeo, mat);
+        body.castShadow = true;
+        root.add(body);
+
+        const finMat = new THREE.MeshPhysicalMaterial({
+          color: isJack ? '#8ac8e8' : (isPilot ? '#1d3c66' : '#1896ff'),
+          transparent: true,
+          opacity: 0.82,
+          roughness: 0.3,
+          side: THREE.DoubleSide
+        });
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.44, 5), finMat);
+        dorsal.scale.set(0.2, 1, 1.6);
+        dorsal.position.set(0, 0.28, 0.05);
+        dorsal.rotation.x = -0.55;
+        root.add(dorsal);
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(0, 0, 0.76);
+        const upFluke = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.46, 4), finMat);
+        upFluke.scale.set(0.2, 1, 0.9);
+        upFluke.position.set(0, 0.14, 0.18);
+        upFluke.rotation.x = -0.82;
+        const dnFluke = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.46, 4), finMat);
+        dnFluke.scale.set(0.2, 1, 0.9);
+        dnFluke.position.set(0, -0.14, 0.18);
+        dnFluke.rotation.x = 2.32;
+        tailPivot.add(upFluke, dnFluke);
+        root.add(tailPivot);
+
+        const eyeMat = new THREE.MeshBasicMaterial({ color: '#050c14' });
+        const irisMat = new THREE.MeshBasicMaterial({ color: '#ffe596' });
+        for (const dir of [-1, 1]) {
+          const iris = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), irisMat);
+          iris.position.set(dir * (isWrasse ? 0.08 : 0.11), 0.06, -0.48);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), eyeMat);
+          pupil.position.set(dir * (isWrasse ? 0.105 : 0.135), 0.06, -0.49);
+          root.add(iris, pupil);
+        }
+
+        root.userData = { tailPivot, kind };
+        return root;
+      }
+
+      function createGoofyShrimp3D() {
+        const root = new THREE.Group();
+        const mat = new THREE.MeshPhysicalMaterial({
+          map: shrimpTex,
+          roughness: 0.2,
+          clearcoat: 0.95,
+          transparent: true,
+          opacity: 0.88
+        });
+
+        const segs = [
+          [0, 0.06, -0.32, 0.19, 0.24],
+          [0, 0.12, -0.05, 0.21, 0.26],
+          [0, 0.1, 0.22, 0.18, 0.24],
+          [0, -0.02, 0.46, 0.14, 0.22],
+          [0, -0.18, 0.64, 0.1, 0.18]
+        ];
+        for (const [x, y, z, r, l] of segs) {
+          const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), mat);
+          s.scale.set(0.85, 0.9, l / r);
+          s.position.set(x, y, z);
+          root.add(s);
+        }
+
+        const fan = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.28, 6), mat);
+        fan.scale.set(1.2, 0.18, 1);
+        fan.position.set(0, -0.28, 0.78);
+        fan.rotation.x = 0.8;
+        root.add(fan);
+
+        const legMat = new THREE.MeshStandardMaterial({ color: '#ff9680', roughness: 0.35 });
+        for (const dir of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.01, 0.34, 6), legMat);
+            leg.position.set(dir * 0.16, -0.16, -0.16 + i * 0.18);
+            leg.rotation.z = dir * 0.45;
+            root.add(leg);
+          }
+        }
+
+        const antMat = new THREE.MeshBasicMaterial({ color: '#ffdcd2' });
+        for (const dir of [-1, 1]) {
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(dir * 0.08, 0.08, -0.52),
+            new THREE.Vector3(dir * 0.45, 0.32, -0.95),
+            new THREE.Vector3(dir * 0.92, 0.55, -0.65),
+            new THREE.Vector3(dir * 1.15, 0.35, -0.15)
+          ]);
+          root.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.012, 6, false), antMat));
+        }
+
+        for (const dir of [-1, 1]) {
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 8), legMat);
+          stalk.position.set(dir * 0.12, 0.24, -0.46);
+          stalk.rotation.z = -dir * 0.38;
+          root.add(stalk);
+
+          const whiteEye = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 12, 12),
+            new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.1 })
+          );
+          whiteEye.position.set(dir * 0.17, 0.34, -0.48);
+          root.add(whiteEye);
+
+          const pupil = new THREE.Mesh(
+            new THREE.SphereGeometry(0.055, 10, 10),
+            new THREE.MeshBasicMaterial({ color: '#050c14' })
+          );
+          pupil.position.set(dir * 0.145, 0.35, -0.57);
+          root.add(pupil);
+        }
+
+        return root;
+      }
+
+      // =====================================================================
+      // 3. ANATOMICAL SCULPTED HAMMERHEAD SHARK (CHUCHUDU + ROGUE GANG)
+      // Multi-station lofted torpedo torso + swept hydrofoil cephalofoil +
+      // falcate dorsal/2nd-dorsal/pectoral/pelvic/anal/heterocercal fins +
+      // seamless continuous S-curve vertex deformation along the spine!
+      // =====================================================================
+      function createLoftedSharkTorsoGeo(isRogue) {
+        const segZ = 42;
+        const segR = 24;
+        const cols = segR + 1;
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        // Multi-station anatomical shark cross-sections: [z, rx (half-width), ry (half-height), yOffset]
+        const stations = [
+          [-1.78, 0.02, 0.015,  0.04], // Snout tip
+          [-1.58, 0.32, 0.14,   0.04], // Cephalofoil blend
+          [-1.25, 0.42, 0.28,   0.02], // Head/neck
+          [-0.75, 0.56, 0.48,   0.00], // Gill region
+          [-0.20, 0.62, 0.58,   0.02], // Pectoral/dorsal max girth
+          [ 0.45, 0.50, 0.50,   0.01], // Mid torso
+          [ 1.15, 0.30, 0.34,   0.00], // Posterior torso
+          [ 1.80, 0.14, 0.19,   0.00], // Caudal peduncle (laterally compressed)
+          [ 2.35, 0.05, 0.09,   0.01]  // Tail root
+        ];
+
+        function sampleStation(v) {
+          const s = v * (stations.length - 1);
+          const idx = Math.min(stations.length - 2, Math.floor(s));
+          const f = s - idx;
+          const a = stations[idx];
+          const b = stations[idx + 1];
+          // Smooth cubic interpolation between anatomical stations
+          const t = f * f * (3 - 2 * f);
+          return [
+            lerp(a[0], b[0], t),
+            lerp(a[1], b[1], t) * (isRogue ? 1.04 : 0.96),
+            lerp(a[2], b[2], t) * (isRogue ? 1.05 : 0.98),
+            lerp(a[3], b[3], t)
+          ];
+        }
+
+        for (let iz = 0; iz <= segZ; iz++) {
+          const v = iz / segZ;
+          const [z, rx, ry, yOff] = sampleStation(v);
+          for (let ir = 0; ir <= segR; ir++) {
+            const u = ir / segR;
+            // u = 0 is dorsal top (+Y), u = 0.5 is ventral belly (-Y)
+            const ang = u * Math.PI * 2;
+            const sinA = Math.sin(ang);
+            const cosA = Math.cos(ang);
+            // Slightly flatter ventral belly
+            const yMod = cosA < 0 ? 0.86 : 1.0;
+            const x = sinA * rx;
+            const y = cosA * ry * yMod + yOff;
+            positions.push(x, y, z);
+            uvs.push(u, v);
+          }
+        }
+
+        for (let iz = 0; iz < segZ; iz++) {
+          for (let ir = 0; ir < segR; ir++) {
+            const a = iz * cols + ir;
+            const b = a + 1;
+            const c = a + cols;
+            const d = c + 1;
+            indices.push(a, b, c, b, d, c);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Authentic smooth hydrofoil cephalofoil (swept-back T-head with anterior contour & nostril grooves)
+      function createCephalofoilGeo(isRogue) {
+        const span = isRogue ? 1.46 : 0.98;
+        const segX = 32;
+        const segR = 16;
+        const cols = segR + 1;
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        for (let ix = 0; ix <= segX; ix++) {
+          const u = ix / segX; // 0 (left tip) -> 1 (right tip)
+          const nx = u * 2 - 1; // -1 .. 1
+          const ax = Math.abs(nx);
+          const x = nx * span;
+
+          // Swept-back hydrofoil wing curvature + subtle anterior contour notch
+          const sweepZ = -1.62 + Math.pow(ax, 1.45) * (isRogue ? 0.42 : 0.28) + Math.exp(-nx * nx * 24) * 0.04;
+          const chord = lerp(0.36, 0.20, Math.pow(ax, 1.35)) * (isRogue ? 1.1 : 1.0);
+          const thick = lerp(0.15, 0.095, Math.pow(ax, 1.25));
+          // Taper smoothly at the rounded lateral eye pods
+          const tipCap = Math.sqrt(Math.max(0.015, 1.0 - Math.pow(ax, 6.0)));
+
+          for (let ir = 0; ir <= segR; ir++) {
+            const v = ir / segR;
+            const ang = v * Math.PI * 2;
+            const y = Math.cos(ang) * thick * tipCap + 0.04;
+            const z = sweepZ + Math.sin(ang) * chord * tipCap;
+            positions.push(x, y, z);
+            // Map dorsal/ventral UV to match countershaded shark texture
+            uvs.push(v, 0.08);
+          }
+        }
+
+        for (let ix = 0; ix < segX; ix++) {
+          for (let ir = 0; ir < segR; ir++) {
+            const a = ix * cols + ir;
+            const b = a + 1;
+            const c = a + cols;
+            const d = c + 1;
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return { geo, tipX: span * 0.96, tipZ: -1.62 + (isRogue ? 0.40 : 0.26) };
+      }
+
+      function createExtrudedFin(points, depth, bevel = 0.025) {
+        const shape = new THREE.Shape();
+        shape.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i++) {
+          shape.lineTo(points[i][0], points[i][1]);
+        }
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth,
+          bevelEnabled: true,
+          bevelSize: bevel,
+          bevelThickness: bevel,
+          bevelSegments: 2
+        });
+        geo.translate(0, 0, -depth * 0.5);
+        return geo;
+      }
+
+      function createHammerhead3D(isRogue = false) {
+        const root = new THREE.Group();
+        const pbr = isRogue ? roguePBR : chuchuduPBR;
+
+        const skinMat = new THREE.MeshPhysicalMaterial({
+          map: pbr.map,
+          bumpMap: pbr.bumpMap,
+          bumpScale: 0.022,
+          roughness: isRogue ? 0.36 : 0.26,
+          metalness: 0.05,
+          clearcoat: 0.76,
+          clearcoatRoughness: 0.16
+        });
+        const finMat = new THREE.MeshPhysicalMaterial({
+          color: isRogue ? '#15202c' : '#587f9f',
+          roughness: 0.32,
+          clearcoat: 0.65
+        });
+
+        // List of geometries to deform continuously with the exact same S-curve spine wave
+        const deformableGeos = [];
+        function registerDeformable(geo) {
+          const base = new Float32Array(geo.attributes.position.array);
+          deformableGeos.push({ geo, base });
+        }
+
+        // 1. Lofted Torso + Caudal Peduncle
+        const torsoGeo = createLoftedSharkTorsoGeo(isRogue);
+        registerDeformable(torsoGeo);
+        const torso = new THREE.Mesh(torsoGeo, skinMat);
+        torso.castShadow = true;
+        torso.receiveShadow = true;
+        root.add(torso);
+
+        // 2. Swept Hydrofoil Cephalofoil (steady head section)
+        const { geo: foilGeo, tipX, tipZ } = createCephalofoilGeo(isRogue);
+        registerDeformable(foilGeo);
+        const foilMesh = new THREE.Mesh(foilGeo, skinMat);
+        foilMesh.castShadow = true;
+        root.add(foilMesh);
+
+        // Subtle nostril grooves on anterior leading edge of cephalofoil
+        const nosMat = new THREE.MeshBasicMaterial({ color: '#142434' });
+        for (const dir of [-1, 1]) {
+          const nos = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), nosMat);
+          nos.scale.set(1.8, 0.45, 0.6);
+          nos.position.set(dir * (tipX * 0.68), 0.0, tipZ - 0.18);
+          root.add(nos);
+        }
+
+        // 3. Tall Curved Falcate First Dorsal Fin (seated cleanly inside dorsal ridge)
+        const d1H = isRogue ? 1.38 : 0.92;
+        const d1Geo = createExtrudedFin([
+          [0.0, 0.0], [0.22, d1H * 0.75], [0.58, d1H], [0.48, d1H * 0.45], [0.78, 0.0]
+        ], 0.06, 0.022);
+        d1Geo.rotateY(-Math.PI / 2);
+        d1Geo.translate(0, 0.44, -0.36);
+        registerDeformable(d1Geo);
+        const d1Mesh = new THREE.Mesh(d1Geo, finMat);
+        d1Mesh.castShadow = true;
+        root.add(d1Mesh);
+
+        // 4. Small Second Dorsal Fin
+        const d2Geo = createExtrudedFin([
+          [0.0, 0.0], [0.16, 0.28], [0.36, 0.30], [0.32, 0.0]
+        ], 0.035, 0.012);
+        d2Geo.rotateY(-Math.PI / 2);
+        d2Geo.translate(0, 0.24, 1.32);
+        registerDeformable(d2Geo);
+        root.add(new THREE.Mesh(d2Geo, finMat));
+
+        // 5. Swept Hydrodynamic Pectoral Fins (Left & Right)
+        const pecLen = isRogue ? 1.55 : 1.12;
+        for (const dir of [-1, 1]) {
+          const pecGeo = createExtrudedFin([
+            [0.0, 0.0], [dir * pecLen * 0.65, -0.18], [dir * pecLen, -0.36],
+            [dir * pecLen * 0.45, -0.22], [0.0, -0.12]
+          ], 0.045, 0.018);
+          pecGeo.rotateX(Math.PI * 0.46);
+          pecGeo.rotateY(-dir * 0.28);
+          pecGeo.translate(dir * 0.44, -0.22, -0.45);
+          registerDeformable(pecGeo);
+          const pm = new THREE.Mesh(pecGeo, finMat);
+          pm.castShadow = true;
+          root.add(pm);
+        }
+
+        // 6. Paired Pelvic Fins & Small Anal Fin
+        for (const dir of [-1, 1]) {
+          const pelGeo = createExtrudedFin([
+            [0.0, 0.0], [dir * 0.44, -0.14], [dir * 0.32, -0.26], [0.0, -0.06]
+          ], 0.03, 0.01);
+          pelGeo.rotateX(Math.PI * 0.45);
+          pelGeo.translate(dir * 0.26, -0.32, 0.66);
+          registerDeformable(pelGeo);
+          root.add(new THREE.Mesh(pelGeo, finMat));
+        }
+        const analGeo = createExtrudedFin([
+          [0.0, 0.0], [0.14, -0.24], [0.32, -0.22], [0.28, 0.0]
+        ], 0.03, 0.01);
+        analGeo.rotateY(-Math.PI / 2);
+        analGeo.translate(0, -0.22, 1.38);
+        registerDeformable(analGeo);
+        root.add(new THREE.Mesh(analGeo, finMat));
+
+        // 7. Asymmetrical Heterocercal Caudal Tail Fin (longer upper lobe with subterminal notch)
+        const upH = isRogue ? 1.48 : 1.08;
+        const dnH = isRogue ? 0.72 : 0.54;
+        const tailGeo = createExtrudedFin([
+          [0.0,  0.10],
+          [0.52, upH * 0.68],
+          [0.98, upH],
+          [1.06, upH * 0.84], // subterminal notch
+          [0.92, upH * 0.72],
+          [0.42, 0.02],
+          [0.64, -dnH],
+          [0.34, -dnH * 0.72],
+          [0.0, -0.10]
+        ], 0.045, 0.016);
+        tailGeo.rotateY(-Math.PI / 2);
+        tailGeo.translate(0, 0.01, 2.22);
+        registerDeformable(tailGeo);
+        const tailMesh = new THREE.Mesh(tailGeo, finMat);
+        tailMesh.castShadow = true;
+        root.add(tailMesh);
+
+        // 8. Eyes Mounted Properly on Outer Lateral Tips of Cephalofoil
+        let eyeL = null, eyeR = null;
+        if (isRogue) {
+          const glintMat = new THREE.MeshBasicMaterial({ color: '#ff5238' });
+          for (const dir of [-1, 1]) {
+            const e = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), glintMat);
+            e.position.set(dir * (tipX + 0.04), 0.04, tipZ - 0.08);
+            root.add(e);
+          }
+        } else {
+          eyeL = createExpressiveEye3D(0.165, '#6b93b3');
+          eyeL.position.set(-(tipX + 0.03), 0.04, tipZ - 0.06);
+          eyeL.rotation.y = -0.38;
+          root.add(eyeL);
+
+          eyeR = createExpressiveEye3D(0.165, '#6b93b3');
+          eyeR.position.set(tipX + 0.03, 0.04, tipZ - 0.06);
+          eyeR.rotation.y = 0.38;
+          root.add(eyeR);
+        }
+
+        // 9. Curved Ventral Mouth (subtle expression state: gentle smile vs worried/sad)
+        const mouthMat = new THREE.MeshBasicMaterial({ color: isRogue ? '#12080a' : '#263f54' });
+        const smileCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(-0.22, -0.14, -1.28),
+          new THREE.Vector3(0.0, -0.18, -1.36),
+          new THREE.Vector3(0.22, -0.14, -1.28)
+        );
+        const mouthSmile = new THREE.Mesh(new THREE.TubeGeometry(smileCurve, 12, 0.018, 6, false), mouthMat);
+        root.add(mouthSmile);
+
+        const sadCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(-0.20, -0.17, -1.28),
+          new THREE.Vector3(0.0, -0.11, -1.35),
+          new THREE.Vector3(0.20, -0.17, -1.28)
+        );
+        const mouthSad = new THREE.Mesh(new THREE.TubeGeometry(sadCurve, 12, 0.018, 6, false), mouthMat);
+        mouthSad.visible = false;
+        root.add(mouthSad);
+
+        // Subtle dark bruises (Scene 6 / Scene 8 before healing)
+        const bruiseMat = new THREE.MeshBasicMaterial({ color: '#582c68', transparent: true, opacity: 0 });
+        const bruise = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), bruiseMat);
+        bruise.scale.set(1.1, 0.32, 1.45);
+        bruise.position.set(0.28, 0.36, -0.18);
+        root.add(bruise);
+
+        root.userData = {
+          deformableGeos, eyeL, eyeR, mouthSmile, mouthSad, bruiseMat, isRogue
+        };
+        return root;
+      }
+
+      function updateHammerhead(shark, t, opts = {}) {
+        const { mood = 'happy', curled = false, tremble = false, bruised = 0 } = opts;
+        const u = shark.userData;
+        const freq = u.isRogue ? 8.8 : (mood === 'determined' ? 7.2 : (mood === 'happy' ? 5.0 : 2.1));
+        const amp = curled ? 0.08 : (u.isRogue ? 0.56 : 0.42);
+        const jitter = tremble ? Math.sin(t * 36) * 0.035 : 0;
+
+        // Smooth continuous S-curve vertex deformation along the entire spine (head stays steady!)
+        for (let g = 0; g < u.deformableGeos.length; g++) {
+          const { geo, base } = u.deformableGeos[g];
+          const pos = geo.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const bx = base[i * 3];
+            const by = base[i * 3 + 1];
+            const bz = base[i * 3 + 2];
+
+            // s = 0 at head/neck (z <= -0.95), smoothly increasing to 1 at caudal tail tip (z ~ 3.2)
+            const s = clamp((bz + 0.95) / 3.9, 0.0, 1.0);
+            const curveAmp = Math.pow(s, 1.55);
+            const swayX = Math.sin(t * freq - s * 4.2) * amp * curveAmp +
+                          (curled ? curveAmp * 1.12 : 0) + jitter;
+            pos.setXYZ(i, bx + swayX, by, bz);
+          }
+          pos.needsUpdate = true;
+          geo.computeVertexNormals();
+        }
+
+        if (u.bruiseMat) u.bruiseMat.opacity = bruised * 0.55;
+
+        const isSad = mood === 'fear' || mood === 'guilt' || mood === 'sad' || mood === 'sleeping';
+        u.mouthSmile.visible = !isSad;
+        u.mouthSad.visible = isSad;
+
+        if (!u.isRogue && u.eyeL && u.eyeR) {
+          updateEyeMood(u.eyeL, mood, t, -1, '#6b93b3');
+          updateEyeMood(u.eyeR, mood, t, 1, '#6b93b3');
+        }
+      }
+
+      // =====================================================================
+      // 4. BIOLUMINESCENT AXOLOTL SPIRIT GUIDE (6 BRANCHED GILLS + GLSL FRILL)
+      // =====================================================================
+      function createAxolotlGuide3D() {
+        const root = new THREE.Group();
+
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+          color: '#7ef8ff',
+          emissive: '#14c8dc',
+          emissiveIntensity: 0.78,
+          roughness: 0.16,
+          clearcoat: 1.0,
+          transparent: true,
+          opacity: 0.94
+        });
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 18), bodyMat);
+        head.scale.set(1.14, 0.9, 0.96);
+        head.position.set(0, 0.35, 0);
+        root.add(head);
+
+        const eyeL = createExpressiveEye3D(0.14, '#5ce4f2');
+        eyeL.position.set(-0.32, 0.42, 0.56);
+        const eyeR = createExpressiveEye3D(0.14, '#5ce4f2');
+        eyeR.position.set(0.32, 0.42, 0.56);
+        root.add(eyeL, eyeR);
+
+        const smileCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(-0.22, 0.2, 0.62),
+          new THREE.Vector3(0, 0.08, 0.69),
+          new THREE.Vector3(0.22, 0.2, 0.62)
+        );
+        root.add(new THREE.Mesh(
+          new THREE.TubeGeometry(smileCurve, 14, 0.025, 8, false),
+          new THREE.MeshBasicMaterial({ color: '#084254' })
+        ));
+
+        const gillMat = new THREE.MeshBasicMaterial({ color: '#a8fff8' });
+        const gills = [];
+        for (const dir of [-1, 1]) {
+          for (let g = 0; g < 3; g++) {
+            const gPivot = new THREE.Group();
+            gPivot.position.set(dir * 0.62, 0.5 - g * 0.16, 0.04);
+            const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.055, 0.84, 8), gillMat);
+            stalk.rotation.z = -dir * (1.16 - g * 0.2);
+            stalk.position.set(dir * 0.36, 0.12 - g * 0.06, 0);
+            gPivot.add(stalk);
+
+            for (let f = 0; f < 4; f++) {
+              const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.24, 5), gillMat);
+              fil.position.set(dir * (0.24 + f * 0.14), 0.18 - g * 0.05 + f * 0.04, 0.04);
+              fil.rotation.z = -dir * 0.35;
+              gPivot.add(fil);
+            }
+            root.add(gPivot);
+            gills.push(gPivot);
+          }
+        }
+
+        for (const dir of [-1, 1]) {
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.56, 10), bodyMat);
+          arm.position.set(dir * 0.44, -0.34, 0.18);
+          arm.rotation.z = dir * 0.72;
+          arm.rotation.x = 0.45;
+          root.add(arm);
+        }
+
+        const frillGeo = new THREE.RingGeometry(0.55, 2.38, 84, 8);
+        const frillUniforms = {
+          uTime: { value: 0 },
+          uAlpha: { value: 1.0 }
+        };
+        const frillMat = new THREE.ShaderMaterial({
+          uniforms: frillUniforms,
+          vertexShader: `
+            uniform float uTime;
+            varying float vRad;
+            varying float vAng;
+            void main() {
+              vec3 p = position;
+              float angle = atan(p.y, p.x);
+              float rad = length(p.xy);
+              float tNorm = clamp((rad - 0.55) / 1.83, 0.0, 1.0);
+              float lobe = sin(angle * 7.0 + sin(uTime * 1.5) * 0.35) * 0.42 * tNorm;
+              float ruffle = sin(angle * 21.0 - uTime * 2.8) * 0.08 * tNorm;
+              float zWave = sin(angle * 7.0 - uTime * 2.3) * 0.25 * tNorm;
+              vec2 dir = normalize(p.xy + vec2(0.0001));
+              p.xy += dir * (lobe + ruffle);
+              p.z += zWave;
+              vRad = tNorm;
+              vAng = angle;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uAlpha;
+            varying float vRad;
+            varying float vAng;
+            void main() {
+              vec3 innerCol = vec3(0.08, 0.78, 0.96);
+              vec3 rimCol   = vec3(0.62, 1.0, 0.94);
+              float vein = 0.5 + 0.5 * sin(vAng * 28.0);
+              float edge = smoothstep(0.64, 0.98, vRad);
+              vec3 col = mix(innerCol, rimCol, edge + vein * 0.14);
+              float alpha = (0.34 + 0.64 * edge) * (1.0 - smoothstep(0.96, 1.0, vRad)) * uAlpha;
+              gl_FragColor = vec4(col, alpha);
+            }
+          `,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const frillMesh = new THREE.Mesh(frillGeo, frillMat);
+        frillMesh.position.set(0, 0.38, -0.22);
+        root.add(frillMesh);
+
+        const tailSegs = [];
+        let parent = root;
+        for (let i = 0; i < 6; i++) {
+          const piv = new THREE.Group();
+          piv.position.set(0, i === 0 ? -0.18 : -0.46, 0);
+          const r1 = 0.44 * (1 - i * 0.14);
+          const r2 = 0.44 * (1 - (i + 1) * 0.14);
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, 0.52, 14), bodyMat);
+          seg.position.y = -0.22;
+          piv.add(seg);
+          parent.add(piv);
+          tailSegs.push(piv);
+          parent = piv;
+        }
+
+        const aura = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: glowCyanTex,
+            color: '#4cf8f0',
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        aura.scale.set(7.6, 7.6, 1);
+        aura.position.set(0, 0.1, -0.5);
+        root.add(aura);
+
+        root.userData = { frillUniforms, tailSegs, gills, eyeL, eyeR, aura };
+        return root;
+      }
+
+      function updateAxolotl(axo, t, alpha = 1) {
+        const u = axo.userData;
+        u.frillUniforms.uTime.value = t;
+        u.frillUniforms.uAlpha.value = alpha;
+        u.aura.material.opacity = alpha * (0.64 + 0.16 * Math.sin(t * 2.5));
+        u.tailSegs.forEach((seg, idx) => {
+          seg.rotation.z = Math.sin(t * 2.6 - idx * 0.55) * 0.16;
+          seg.rotation.x = Math.cos(t * 2.1 - idx * 0.45) * 0.08;
+        });
+        u.gills.forEach((g, idx) => {
+          g.rotation.z = Math.sin(t * 3.2 + idx) * 0.1;
+        });
+        updateEyeMood(u.eyeL, 'happy', t, -1, '#5ce4f2');
+        updateEyeMood(u.eyeR, 'happy', t, 1, '#5ce4f2');
+      }
+
+      // =====================================================================
+      // 5. ANATOMICAL 3D ORCAS (GLOSSY BLACK-AND-WHITE KILLER WHALES)
+      // =====================================================================
+      function createOrca3D() {
+        const root = new THREE.Group();
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+          map: orcaTex,
+          roughness: 0.14,
+          metalness: 0.08,
+          clearcoat: 0.96,
+          clearcoatRoughness: 0.08
+        });
+        const blackMat = new THREE.MeshPhysicalMaterial({
+          color: '#070d16',
+          roughness: 0.16,
+          clearcoat: 0.92
+        });
+        const whiteMat = new THREE.MeshBasicMaterial({ color: '#f2faff' });
+
+        const whalePts = [
+          new THREE.Vector2(0.05, -3.2),
+          new THREE.Vector2(0.68, -2.75),
+          new THREE.Vector2(1.06, -1.65),
+          new THREE.Vector2(1.18, -0.35),
+          new THREE.Vector2(1.02, 1.05),
+          new THREE.Vector2(0.58, 2.35),
+          new THREE.Vector2(0.32, 3.05)
+        ];
+        const bodyGeo = new THREE.LatheGeometry(whalePts, 28);
+        bodyGeo.rotateX(Math.PI / 2);
+        bodyGeo.scale(0.92, 0.96, 1.0);
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.castShadow = true;
+        root.add(body);
+
+        for (const dir of [-1, 1]) {
+          const patch = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), whiteMat);
+          patch.scale.set(0.25, 0.5, 1.65);
+          patch.position.set(dir * 0.88, 0.24, -1.92);
+          root.add(patch);
+        }
+
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.46, 2.55, 10), blackMat);
+        dorsal.scale.set(0.24, 1, 1.32);
+        dorsal.position.set(0, 1.68, -0.05);
+        dorsal.rotation.x = -0.22;
+        root.add(dorsal);
+
+        for (const dir of [-1, 1]) {
+          const flip = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), blackMat);
+          flip.scale.set(1.82, 0.18, 1.12);
+          flip.position.set(dir * 1.18, -0.45, -0.82);
+          flip.rotation.z = -dir * 0.42;
+          root.add(flip);
+        }
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(0, 0, 2.85);
+        const peduncle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 1.45, 14), blackMat);
+        peduncle.rotation.x = Math.PI / 2;
+        peduncle.position.z = 0.65;
+        tailPivot.add(peduncle);
+
+        const flukes = new THREE.Mesh(new THREE.SphereGeometry(1.0, 18, 12), blackMat);
+        flukes.scale.set(1.85, 0.12, 0.62);
+        flukes.position.set(0, 0, 1.55);
+        tailPivot.add(flukes);
+        root.add(tailPivot);
+
+        root.userData = { tailPivot };
+        return root;
+      }
+
+      // =====================================================================
+      // SCENE 6: SHIMMERING WATER-MIRROR (PARENTS WEEPING -> BRUISED CHUCHUDU)
+      // =====================================================================
+      const mirrorCanvas = document.createElement('canvas');
+      mirrorCanvas.width = 512;
+      mirrorCanvas.height = 512;
+      const mCtx = mirrorCanvas.getContext('2d');
+      const mirrorTex = new THREE.CanvasTexture(mirrorCanvas);
+
+      function updateMirrorCanvas(t, showChuchuduBlend) {
+        const cx = 256, cy = 256;
+        mCtx.clearRect(0, 0, 512, 512);
+
+        if (showChuchuduBlend < 0.5) {
+          const bg = mCtx.createRadialGradient(cx, cy, 20, cx, cy, 260);
+          bg.addColorStop(0, '#186888');
+          bg.addColorStop(1, '#062034');
+          mCtx.fillStyle = bg;
+          mCtx.fillRect(0, 0, 512, 512);
+
+          mCtx.fillStyle = '#072438';
+          mCtx.beginPath();
+          mCtx.ellipse(cx, 445, 250, 90, 0, 0, Math.PI * 2);
+          mCtx.fill();
+
+          for (let p = 0; p < 2; p++) {
+            const px = cx + (p === 0 ? -78 : 78) + Math.sin(t * 1.4 + p * 3) * 18;
+            const py = cy + (p === 0 ? -12 : 34) + Math.cos(t * 1.6 + p) * 10;
+            mCtx.save();
+            mCtx.translate(px, py);
+            mCtx.scale(p === 0 ? 1 : -1, 1);
+
+            const rg = mCtx.createRadialGradient(0, -10, 8, 0, 0, 92);
+            rg.addColorStop(0, '#6db0cc');
+            rg.addColorStop(1, '#265874');
+            mCtx.fillStyle = rg;
+            mCtx.beginPath();
+            mCtx.moveTo(0, -52);
+            mCtx.quadraticCurveTo(96, -12, 0, 48);
+            mCtx.quadraticCurveTo(-96, -12, 0, -52);
+            mCtx.fill();
+
+            for (const ex of [-22, 22]) {
+              mCtx.fillStyle = '#081828';
+              mCtx.beginPath(); mCtx.arc(ex, -14, 7, 0, Math.PI * 2); mCtx.fill();
+              const tp = (t * 0.9 + ex * 0.1 + p * 0.4) % 1;
+              mCtx.fillStyle = `rgba(190, 248, 255, ${(1 - tp) * 0.85})`;
+              mCtx.beginPath();
+              mCtx.arc(ex, -4 + tp * 34, 4 * (1 - tp * 0.4), 0, Math.PI * 2);
+              mCtx.fill();
+            }
+            mCtx.restore();
+          }
+        } else {
+          const bg = mCtx.createRadialGradient(cx, cy, 24, cx, cy, 256);
+          bg.addColorStop(0, '#102842');
+          bg.addColorStop(1, '#020710');
+          mCtx.fillStyle = bg;
+          mCtx.fillRect(0, 0, 512, 512);
+
+          mCtx.fillStyle = '#050d18';
+          mCtx.beginPath();
+          mCtx.ellipse(cx, 415, 240, 95, 0, 0, Math.PI * 2);
+          mCtx.fill();
+
+          mCtx.save();
+          mCtx.translate(cx + Math.sin(t * 28) * 2.5, cy + 32 + Math.cos(t * 24) * 1.8);
+
+          const bGrad = mCtx.createLinearGradient(-110, -40, 100, 60);
+          bGrad.addColorStop(0, '#8db0ca');
+          bGrad.addColorStop(1, '#4a6b87');
+          mCtx.fillStyle = bGrad;
+          mCtx.beginPath();
+          mCtx.ellipse(0, 15, 118, 62, 0.12, 0, Math.PI * 2);
+          mCtx.fill();
+
+          mCtx.beginPath();
+          mCtx.moveTo(-95, 22);
+          mCtx.quadraticCurveTo(-155, 65, -80, 95);
+          mCtx.quadraticCurveTo(-40, 82, -62, 48);
+          mCtx.closePath();
+          mCtx.fill();
+
+          mCtx.fillStyle = '#94b6cf';
+          mCtx.beginPath();
+          mCtx.roundRect(42, -55, 54, 116, 22);
+          mCtx.fill();
+
+          mCtx.fillStyle = 'rgba(98, 46, 120, 0.65)';
+          mCtx.beginPath(); mCtx.ellipse(-28, -12, 24, 13, -0.25, 0, Math.PI * 2); mCtx.fill();
+          mCtx.beginPath(); mCtx.ellipse(14, 16, 18, 10, 0.2, 0, Math.PI * 2); mCtx.fill();
+          mCtx.strokeStyle = 'rgba(210, 125, 148, 0.58)';
+          mCtx.lineWidth = 3;
+          mCtx.beginPath();
+          mCtx.moveTo(-40, -24); mCtx.lineTo(-14, -4);
+          mCtx.moveTo(-32, -28); mCtx.lineTo(-8, -10);
+          mCtx.stroke();
+
+          for (const ey of [-34, 38]) {
+            mCtx.fillStyle = '#071422';
+            mCtx.beginPath(); mCtx.arc(76, ey, 14, 0, Math.PI * 2); mCtx.fill();
+            mCtx.fillStyle = '#ffffff';
+            mCtx.beginPath(); mCtx.arc(72, ey - 4, 4.5, 0, Math.PI * 2); mCtx.fill();
+            mCtx.strokeStyle = '#0a1b2c';
+            mCtx.lineWidth = 4;
+            mCtx.beginPath();
+            mCtx.moveTo(60, ey - 16); mCtx.lineTo(88, ey - 10);
+            mCtx.stroke();
+            const tp = (t * 0.85 + (ey > 0 ? 0.5 : 0)) % 1;
+            mCtx.fillStyle = `rgba(185, 246, 255, ${(1 - tp) * 0.92})`;
+            mCtx.beginPath();
+            mCtx.arc(82 + Math.sin(tp * 8) * 6, ey + 18 + tp * 48, 6 * (1 - tp * 0.4), 0, Math.PI * 2);
+            mCtx.fill();
+          }
+          mCtx.restore();
+        }
+        mirrorTex.needsUpdate = true;
+      }
+
+      const mirrorGroup = new THREE.Group();
+      const mirrorUniforms = {
+        uMap: { value: mirrorTex },
+        uTime: { value: 0 },
+        uAnger: { value: 0 },
+        uDistort: { value: 0 }
+      };
+      const mirrorDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(3.6, 64),
+        new THREE.ShaderMaterial({
+          uniforms: mirrorUniforms,
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform sampler2D uMap;
+            uniform float uTime;
+            uniform float uAnger;
+            uniform float uDistort;
+            varying vec2 vUv;
+            void main() {
+              vec2 c = vUv - 0.5;
+              float dist = length(c);
+              float ripple = sin(dist * 28.0 - uTime * 3.6) * (0.008 + uDistort * 0.04) * smoothstep(0.04, 0.5, dist);
+              vec2 uv = vUv + normalize(c + 0.0001) * ripple;
+              vec4 tex = texture2D(uMap, uv);
+              float rim = smoothstep(0.41, 0.5, dist);
+              vec3 rimCol = mix(vec3(0.42, 0.96, 1.0), vec3(1.0, 0.36, 0.45), uAnger);
+              vec3 finalCol = mix(tex.rgb, rimCol, rim * 0.85);
+              float alpha = smoothstep(0.5, 0.46, dist);
+              gl_FragColor = vec4(finalCol, alpha * 0.96);
+            }
+          `,
+          transparent: true,
+          side: THREE.DoubleSide
+        })
+      );
+      mirrorGroup.add(mirrorDisc);
+
+      const mirrorRing = new THREE.Mesh(
+        new THREE.TorusGeometry(3.65, 0.09, 16, 64),
+        new THREE.MeshBasicMaterial({ color: '#78f6ff', transparent: true, opacity: 0.88 })
+      );
+      mirrorGroup.add(mirrorRing);
+      mirrorGroup.visible = false;
+      scene.add(mirrorGroup);
+
+      // =====================================================================
+      // ZERO-OVERLAP UNDERWATER ENVIRONMENTS + ANIMATED GLSL CAUSTIC SEABED
+      // =====================================================================
+
+      // 1. Volumetric God-Ray Light Shafts
+      const godRaysGroup = new THREE.Group();
+      const rayUniforms = {
+        uColor: { value: new THREE.Color('#aef6ff') },
+        uIntensity: { value: 0.6 },
+        uTime: { value: 0 }
+      };
+      const rayMat = new THREE.ShaderMaterial({
+        uniforms: rayUniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormal = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uIntensity;
+          uniform float uTime;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          void main() {
+            float fresnel = pow(abs(dot(vNormal, vViewDir)), 1.65);
+            float vertFade = smoothstep(0.0, 0.72, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+            float shimmer = 0.76 + 0.24 * sin(uTime * 1.4 + vUv.x * 12.0);
+            gl_FragColor = vec4(uColor, fresnel * vertFade * shimmer * uIntensity * 0.3);
+          }
+        `,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      for (let i = 0; i < 8; i++) {
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 4.6, 38, 16, 1, true), rayMat);
+        cone.position.set((i - 3.5) * 4.5, 9, -7 - (i % 3) * 4.2);
+        cone.rotation.z = -0.18 + (i % 3) * 0.04;
+        godRaysGroup.add(cone);
+      }
+      scene.add(godRaysGroup);
+
+      // 2. Sculpted Sandy Seabed (strictly y <= -3.4 everywhere) with GLSL Caustics
+      const seabedGeo = new THREE.PlaneGeometry(120, 100, 56, 48);
+      seabedGeo.rotateX(-Math.PI / 2);
+      const sbPos = seabedGeo.attributes.position;
+      for (let i = 0; i < sbPos.count; i++) {
+        const x = sbPos.getX(i);
+        const z = sbPos.getZ(i);
+        sbPos.setY(i, getSeabedY(x, z));
+      }
+      seabedGeo.computeVertexNormals();
+
+      const seabedUniforms = {
+        uTime: { value: 0 },
+        uBaseColor: { value: new THREE.Color('#32899c') },
+        uCausticColor: { value: new THREE.Color('#c8fbff') },
+        uCausticStrength: { value: 0.55 },
+        uFogColor: { value: new THREE.Color('#0c96b8') },
+        uFogDensity: { value: 0.02 }
+      };
+      const seabedMat = new THREE.ShaderMaterial({
+        uniforms: seabedUniforms,
+        vertexShader: `
+          varying vec3 vWorldPos;
+          varying vec3 vNormal;
+          varying float vFogDepth;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormal = normalize(normalMatrix * normal);
+            vec4 mvPos = viewMatrix * wp;
+            vFogDepth = -mvPos.z;
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uBaseColor;
+          uniform vec3 uCausticColor;
+          uniform float uCausticStrength;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          varying vec3 vWorldPos;
+          varying vec3 vNormal;
+          varying float vFogDepth;
+
+          float caustic(vec2 uv, float t) {
+            vec2 p = uv * 0.42;
+            float v = 0.0;
+            v += sin(p.x * 3.1 + t * 1.2 + sin(p.y * 2.4 - t * 0.9));
+            v += sin(p.y * 3.5 - t * 1.1 + sin(p.x * 2.7 + t * 0.8));
+            v += sin((p.x + p.y) * 2.6 + t * 1.4);
+            float c = 1.0 - abs(v) * 0.35;
+            return pow(clamp(c, 0.0, 1.0), 4.5);
+          }
+
+          void main() {
+            float light = clamp(dot(normalize(vNormal), normalize(vec3(0.3, 0.9, 0.3))), 0.25, 1.0);
+            float sandRipple = 0.92 + 0.08 * sin(vWorldPos.x * 2.6 + sin(vWorldPos.z * 0.8));
+            float c1 = caustic(vWorldPos.xz, uTime);
+            float c2 = caustic(vWorldPos.xz * 1.35 + vec2(3.1, 1.7), -uTime * 0.85);
+            float caust = (c1 + c2) * 0.65 * uCausticStrength;
+
+            vec3 col = uBaseColor * light * sandRipple + uCausticColor * caust;
+            float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+            col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const seabed = new THREE.Mesh(seabedGeo, seabedMat);
+      seabed.receiveShadow = true;
+      scene.add(seabed);
+
+      // 3. Coral Lagoon & Reef Group (strictly seated below swimming lanes y <= -2.5)
+      const reefGroup = new THREE.Group();
+      const coralPalette = ['#ff7466', '#ffaa54', '#e868b4', '#56e2b2', '#ffd45a', '#b678ff'];
+
+      for (let i = 0; i < 24; i++) {
+        const col = coralPalette[i % coralPalette.length];
+        const cMat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.62, clearcoat: 0.25 });
+        const angle = (i / 24) * Math.PI * 2;
+        const rad = 6.2 + (i % 4) * 2.4;
+        const cx = Math.cos(angle) * rad;
+        const cz = Math.sin(angle) * rad * 0.7 - 5.2;
+        const floorY = getSeabedY(cx, cz);
+
+        if (i % 3 === 0) {
+          const brain = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 2), cMat);
+          brain.scale.set(1.15, 0.65, 1.05);
+          brain.position.set(cx, floorY + 0.25, cz);
+          brain.castShadow = true;
+          reefGroup.add(brain);
+        } else {
+          const cluster = new THREE.Group();
+          cluster.position.set(cx, floorY, cz);
+          for (let b = 0; b < 4; b++) {
+            const h = 0.85 + (b % 3) * 0.35;
+            const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, h, 8), cMat);
+            branch.position.set((b - 1.5) * 0.24, h * 0.45, ((b % 2) - 0.5) * 0.3);
+            branch.rotation.set((b - 1.5) * 0.14, 0, (b - 1.5) * 0.16);
+            branch.castShadow = true;
+            cluster.add(branch);
+          }
+          reefGroup.add(cluster);
+        }
+      }
+
+      // Coral ridge in Scene 1 placed cleanly on the right-rear seabed so Stingy glides ABOVE it
+      const ridgeMat = new THREE.MeshStandardMaterial({ color: '#265c74', roughness: 0.88 });
+      const ridgeRock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 1), ridgeMat);
+      ridgeRock.scale.set(1.3, 0.9, 0.85);
+      ridgeRock.position.set(7.4, getSeabedY(7.4, -3.2) + 1.1, -3.2);
+      reefGroup.add(ridgeRock);
+
+      // Dedicated foreground coral perch for Starfish in Scene 2
+      const perchX = -4.6, perchZ = 2.0;
+      const perchFloorY = getSeabedY(perchX, perchZ);
+      const starPerch = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.35, 2),
+        new THREE.MeshStandardMaterial({ color: '#c45e78', roughness: 0.75 })
+      );
+      starPerch.scale.set(1.2, 0.72, 1.1);
+      starPerch.position.set(perchX, perchFloorY + 0.7, perchZ);
+      reefGroup.add(starPerch);
+
+      scene.add(reefGroup);
+
+      // 4. Swaying GLSL Kelp Forest — Strictly Outer Perimeter Ring (r >= 6.8) for Zero-Overlap Clearing!
+      const kelpGroup = new THREE.Group();
+      const kelpUniforms = {
+        uTime: { value: 0 },
+        uFogColor: { value: new THREE.Color('#0c96b8') },
+        uFogDensity: { value: 0.02 }
+      };
+      const kelpMat = new THREE.ShaderMaterial({
+        uniforms: kelpUniforms,
+        vertexShader: `
+          uniform float uTime;
+          attribute float aPhase;
+          varying vec2 vUv;
+          varying float vFogDepth;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            float h = clamp(uv.y, 0.0, 1.0);
+            p.x += sin(uTime * 1.5 + h * 4.2 + aPhase) * h * 0.95;
+            p.z += cos(uTime * 1.2 + h * 3.6 + aPhase) * h * 0.4;
+            vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+            vFogDepth = -mvPos.z;
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          varying vec2 vUv;
+          varying float vFogDepth;
+          void main() {
+            vec3 base = mix(vec3(0.06, 0.36, 0.28), vec3(0.18, 0.68, 0.46), vUv.y);
+            float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+            vec3 col = mix(base, uFogColor, clamp(fogFactor, 0.0, 1.0));
+            gl_FragColor = vec4(col, 0.94);
+          }
+        `,
+        side: THREE.DoubleSide,
+        transparent: true
+      });
+
+      for (let i = 0; i < 38; i++) {
+        const ang = (i / 38) * Math.PI * 2;
+        const rad = 7.0 + (i % 5) * 1.45; // Guaranteed r >= 7.0 clearing!
+        const kx = Math.cos(ang) * rad;
+        const kz = Math.sin(ang) * rad - 1.5;
+        const h = 7.5 + (i % 4) * 2.1;
+        const kGeo = new THREE.PlaneGeometry(0.68, h, 2, 16);
+        kGeo.translate(0, h * 0.5, 0);
+        const phases = new Float32Array(kGeo.attributes.position.count).fill(i * 0.7);
+        kGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+        const blade = new THREE.Mesh(kGeo, kelpMat);
+        blade.position.set(kx, getSeabedY(kx, kz) - 0.3, kz);
+        blade.rotation.y = ang + Math.PI * 0.5;
+        kelpGroup.add(blade);
+      }
+      kelpGroup.visible = false;
+      scene.add(kelpGroup);
+
+      // 5. Wide Jagged Abyssal Canyon Walls (|x| >= 8.2, strictly outside shark/orca lanes)
+      const trenchGroup = new THREE.Group();
+      const rockMat = new THREE.MeshStandardMaterial({ color: '#091422', roughness: 0.94 });
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 10; i++) {
+          const r = 2.8 + (i % 3) * 0.9;
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), rockMat);
+          rock.scale.set(1.05, 2.5 + (i % 2) * 0.6, 1.25);
+          rock.position.set(side * (10.5 + (i % 3) * 1.2), -2.0 + (i % 3) * 2.2, 2.0 - i * 3.4);
+          rock.rotation.set(i * 0.4, i * 0.7, i * 0.2);
+          trenchGroup.add(rock);
+        }
+      }
+      trenchGroup.visible = false;
+      scene.add(trenchGroup);
+
+      // 6. Drifting Marine Snow & Rising Micro-Bubbles
+      const particleCount = 420;
+      const pGeo = new THREE.BufferGeometry();
+      const pPositions = new Float32Array(particleCount * 3);
+      const pSpeeds = new Float32Array(particleCount);
+      for (let i = 0; i < particleCount; i++) {
+        pPositions[i * 3] = (Math.random() - 0.5) * 46;
+        pPositions[i * 3 + 1] = (Math.random() - 0.5) * 26;
+        pPositions[i * 3 + 2] = (Math.random() - 0.5) * 36;
+        pSpeeds[i] = 0.45 + Math.random() * 1.15;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+      const pMat = new THREE.PointsMaterial({
+        map: glowWhiteTex,
+        color: '#d4f8ff',
+        size: 0.42,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const particles = new THREE.Points(pGeo, pMat);
+      scene.add(particles);
+
+      // Ascending Golden Light Ribbons (Scene 8)
+      const goldCount = 130;
+      const gGeo = new THREE.BufferGeometry();
+      const gPositions = new Float32Array(goldCount * 3);
+      const gData = [];
+      for (let i = 0; i < goldCount; i++) {
+        gData.push({
+          angle: Math.random() * Math.PI * 2,
+          radius: 0.4 + Math.random() * 2.9,
+          speed: 0.42 + Math.random() * 0.9,
+          offset: Math.random()
+        });
+      }
+      gGeo.setAttribute('position', new THREE.BufferAttribute(gPositions, 3));
+      const gMat = new THREE.PointsMaterial({
+        map: glowGoldTex,
+        color: '#ffe588',
+        size: 0.56,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const goldRibbons = new THREE.Points(gGeo, gMat);
+      scene.add(goldRibbons);
+
+      const companionSpark = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowGoldTex,
+          color: '#ffec9c',
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      companionSpark.scale.set(1.5, 1.5, 1);
+      scene.add(companionSpark);
+
+      // =====================================================================
+      // INSTANTIATE FULL 3D CAST
+      // =====================================================================
+      const stingy = createStingray3D(false);
+      scene.add(stingy);
+
+      const parent1 = createStingray3D(true);
+      const parent2 = createStingray3D(true);
+      parent1.scale.setScalar(1.48);
+      parent2.scale.setScalar(1.42);
+      scene.add(parent1, parent2);
+
+      // Reef Friends Crew (Scene 2)
+      const reefFriendsGroup = new THREE.Group();
+      const starfish = createStarfish3D();
+      // Seated flush on top of the coral perch rock
+      starfish.position.set(perchX, perchFloorY + 1.66, perchZ + 0.15);
+      starfish.rotation.x = 0.48;
+      reefFriendsGroup.add(starfish);
+
+      const barJacks = [];
+      for (let i = 0; i < 5; i++) {
+        const f = createFusiformFish3D('barJack');
+        f.scale.setScalar(0.92);
+        reefFriendsGroup.add(f);
+        barJacks.push(f);
+      }
+
+      const pilotFish = [];
+      for (let i = 0; i < 3; i++) {
+        const f = createFusiformFish3D('pilotFish');
+        f.scale.setScalar(0.84);
+        reefFriendsGroup.add(f);
+        pilotFish.push(f);
+      }
+
+      const cleanerWrasses = [];
+      for (let i = 0; i < 4; i++) {
+        const f = createFusiformFish3D('cleanerWrasse');
+        f.scale.setScalar(0.6);
+        reefFriendsGroup.add(f);
+        cleanerWrasses.push(f);
+      }
+
+      const goofyShrimp = createGoofyShrimp3D();
+      goofyShrimp.scale.setScalar(1.1);
+      reefFriendsGroup.add(goofyShrimp);
+
+      reefFriendsGroup.visible = false;
+      scene.add(reefFriendsGroup);
+
+      // Hammerheads
+      const chuchudu = createHammerhead3D(false);
+      scene.add(chuchudu);
+
+      const rogueSharks = [
+        createHammerhead3D(true),
+        createHammerhead3D(true),
+        createHammerhead3D(true)
+      ];
+      rogueSharks.forEach(s => {
+        s.scale.setScalar(1.88);
+        s.visible = false;
+        scene.add(s);
+      });
+
+      // Axolotl Spirit Guide
+      const axolotl = createAxolotlGuide3D();
+      axolotl.visible = false;
+      scene.add(axolotl);
+
+      // Two Massive Orcas
+      const orcas = [createOrca3D(), createOrca3D()];
+      orcas.forEach((o, i) => {
+        o.scale.setScalar(i === 0 ? 1.82 : 1.56);
+        o.visible = false;
+        scene.add(o);
+      });
+
+      // =====================================================================
+      // 9-SCENE STRICT ZERO-OVERLAP CHOREOGRAPHY DIRECTOR (0.0s .. 138.0s)
+      // =====================================================================
+      const camTarget = new THREE.Vector3(0, 0, 0);
+      const desiredCamPos = new THREE.Vector3(0, 1.8, 15.5);
+      const bgColor = new THREE.Color();
+
+      function syncWaterAtmosphere(hex, fogDensity, seabedHex, causticStrength) {
+        bgColor.set(hex);
+        scene.background.copy(bgColor);
+        scene.fog.color.copy(bgColor);
+        scene.fog.density = fogDensity;
+        seabedUniforms.uBaseColor.value.set(seabedHex);
+        seabedUniforms.uCausticStrength.value = causticStrength;
+        seabedUniforms.uFogColor.value.copy(bgColor);
+        seabedUniforms.uFogDensity.value = fogDensity;
+        kelpUniforms.uFogColor.value.copy(bgColor);
+        kelpUniforms.uFogDensity.value = fogDensity;
+      }
+
+      function updateParticles(t, dt) {
+        const arr = pGeo.attributes.position.array;
+        for (let i = 0; i < particleCount; i++) {
+          arr[i * 3 + 1] += pSpeeds[i] * dt * 1.1;
+          arr[i * 3] += Math.sin(t * 0.8 + i) * dt * 0.22;
+          if (arr[i * 3 + 1] > 13) arr[i * 3 + 1] = -13;
+        }
+        pGeo.attributes.position.needsUpdate = true;
+      }
+
+      function directFilm(t, dt) {
+        const idleT = performance.now() * 0.001;
+        seabedUniforms.uTime.value = state.mode === 'intro' ? idleT : t;
+        kelpUniforms.uTime.value = state.mode === 'intro' ? idleT : t;
+        rayUniforms.uTime.value = state.mode === 'intro' ? idleT : t;
+
+        // --- INTRO PREVIEW ---
+        if (state.mode === 'intro') {
+          syncWaterAtmosphere('#021324', 0.032, '#041a2c', 0.15);
+          reefGroup.visible = false;
+          kelpGroup.visible = false;
+          trenchGroup.visible = false;
+          seabed.visible = false;
+          mirrorGroup.visible = false;
+          reefFriendsGroup.visible = false;
+          stingy.visible = false;
+          parent1.visible = false;
+          parent2.visible = false;
+          chuchudu.visible = false;
+          rogueSharks.forEach(s => s.visible = false);
+          orcas.forEach(o => o.visible = false);
+          companionSpark.material.opacity = 0;
+          gMat.opacity = 0;
+
+          axolotl.visible = true;
+          axolotl.position.set(0, Math.sin(idleT * 1.2) * 0.45, 0);
+          axolotl.rotation.set(0, Math.sin(idleT * 0.5) * 0.35, 0);
+          axolotl.scale.setScalar(1.22);
+          updateAxolotl(axolotl, idleT, 0.96);
+          axolotlPointLight.position.copy(axolotl.position);
+          axolotlPointLight.intensity = 3.4;
+          spiritPointLight.intensity = 0;
+
+          rayUniforms.uColor.value.set('#5ef2ff');
+          rayUniforms.uIntensity.value = 0.48;
+          pMat.color.set('#78f8ff');
+          pMat.size = 0.48;
+
+          desiredCamPos.set(Math.sin(idleT * 0.2) * 2.5, 0.8, 9.6);
+          camTarget.set(0, 0.2, 0);
+          fxOverlay.style.opacity = '0';
+          updateParticles(idleT, dt);
+          applyCamera(dt);
+          return;
+        }
+
+        // Reset visibilities
+        reefGroup.visible = false;
+        kelpGroup.visible = false;
+        trenchGroup.visible = false;
+        seabed.visible = true;
+        mirrorGroup.visible = false;
+        reefFriendsGroup.visible = false;
+        stingy.visible = false;
+        parent1.visible = false;
+        parent2.visible = false;
+        chuchudu.visible = false;
+        axolotl.visible = false;
+        rogueSharks.forEach(s => s.visible = false);
+        orcas.forEach(o => o.visible = false);
+        axolotlPointLight.intensity = 0;
+        spiritPointLight.intensity = 0;
+        gMat.opacity = 0;
+        companionSpark.material.opacity = 0;
+
+        let fxBg = '#000000';
+        let fxOp = 0;
+        let camShake = 0;
+
+        // =================================================================
+        // SCENE 1 (0:00 - 0:16): THE SHELTERED LAGOON
+        // Parents spaced cleanly >= 4.5 units above-left & above-right of Stingy
+        // =================================================================
+        if (t < 16.0) {
+          syncWaterAtmosphere('#109ec0', 0.019, '#4ca8b8', 0.72);
+          sunLight.intensity = 1.85;
+          sunLight.color.set('#fff9dc');
+          hemiLight.intensity = 1.35;
+          rayUniforms.uColor.value.set('#c4fbff');
+          rayUniforms.uIntensity.value = 1.05;
+          pMat.color.set('#e2fcff');
+          pMat.size = 0.38;
+
+          reefGroup.visible = true;
+          stingy.visible = true;
+          parent1.visible = true;
+          parent2.visible = true;
+
+          const slipOut = smoothstep(8.2, 15.5, t);
+
+          // Parent 1 (above-left) & Parent 2 (above-right) — guaranteed >= 4.5 units clearance
+          parent1.position.set(-4.6 + Math.sin(t * 0.6) * 0.45, 2.3 + Math.sin(t * 1.0) * 0.2, -1.8);
+          parent1.rotation.set(0.05, -0.45, 0);
+          updateStingray(parent1, t, { mood: slipOut > 0.25 ? 'worried' : 'serene' });
+
+          parent2.position.set(4.5 + Math.cos(t * 0.55) * 0.45, 2.5 + Math.cos(t * 0.95) * 0.2, -2.4);
+          parent2.rotation.set(0.04, 0.42, 0);
+          updateStingray(parent2, t + 1.2, { mood: slipOut > 0.25 ? 'worried' : 'serene' });
+
+          // Stingy glides cleanly in y >= 0.2 lane and slips past coral ridge
+          const sx = lerp(0.0, 10.6, slipOut);
+          const sy = lerp(0.2, 1.9, slipOut) + Math.sin(t * 2.1) * 0.18;
+          const sz = lerp(1.6, -4.4, slipOut);
+          stingy.position.set(sx, sy, sz);
+          stingy.scale.setScalar(0.8);
+          stingy.rotation.set(-slipOut * 0.14, lerp(0.08, -1.12, smoothstep(6.8, 10.2, t)), 0);
+          updateStingray(stingy, t, { mood: t > 6.0 ? 'defiant' : 'curious' });
+
+          desiredCamPos.set(lerp(0.0, 5.2, slipOut), lerp(1.8, 2.4, slipOut), lerp(14.0, 12.2, slipOut));
+          camTarget.set(lerp(0.0, 4.4, slipOut), 0.7, lerp(-0.4, -2.0, slipOut));
+
+          if (t < 1.0) fxOp = 1 - smoothstep(0, 1.0, t);
+          if (t > 15.0) fxOp = smoothstep(15.0, 16.0, t);
+        }
+
+        // =================================================================
+        // SCENE 2 (0:16 - 0:32): THE CORAL REEF & FRIENDS
+        // Dedicated non-overlapping zones for every creature
+        // =================================================================
+        else if (t < 32.0) {
+          const lt = t - 16.0;
+          const warnPhase = smoothstep(11.0, 13.0, lt);
+          syncWaterAtmosphere('#0e96ba', 0.02, '#429eb2', 0.68);
+          sunLight.intensity = 1.8;
+          sunLight.color.set('#fff6d6');
+          hemiLight.intensity = 1.3;
+          rayUniforms.uColor.value.set('#b8f9ff');
+          rayUniforms.uIntensity.value = 0.95;
+          pMat.color.set('#dcfaff');
+
+          reefGroup.visible = true;
+          reefFriendsGroup.visible = true;
+          stingy.visible = true;
+
+          // Center swimming pocket (y >= 0.4)
+          stingy.position.set(Math.sin(lt * 0.55) * 0.7, 0.65 + Math.sin(lt * 1.5) * 0.25, 0.3 + Math.cos(lt * 0.55) * 0.4);
+          stingy.scale.setScalar(0.84);
+          stingy.rotation.set(0.05, Math.sin(lt * 0.5) * 0.35, 0);
+          updateStingray(stingy, t, { mood: warnPhase > 0.5 ? 'curious' : 'happy' });
+
+          // Starfish flush on foreground coral perch
+          starfish.userData.arms.forEach((a, idx) => {
+            a.rotation.x = Math.sin(t * 2.8 + idx * 1.1) * 0.2;
+          });
+          updateEyeMood(starfish.userData.eL, warnPhase > 0.5 ? 'worried' : 'happy', t, -1);
+          updateEyeMood(starfish.userData.eR, warnPhase > 0.5 ? 'worried' : 'happy', t, 1);
+
+          // Bar Jacks in dedicated upper-left schooling arc
+          barJacks.forEach((fish, i) => {
+            const ang = lt * 0.9 + i * 0.42;
+            const fx = -4.6 + Math.cos(ang) * 1.8;
+            const fy = 2.9 + Math.sin(ang * 1.6 + i) * 0.35;
+            const fz = -1.6 + Math.sin(ang) * 1.4;
+            fish.position.set(fx, fy, fz);
+            fish.lookAt(-4.6 + Math.cos(ang + 0.15) * 1.8, fy, -1.6 + Math.sin(ang + 0.15) * 1.4);
+            fish.rotateY(Math.PI);
+            fish.userData.tailPivot.rotation.y = Math.sin(t * 11 + i) * 0.34;
+          });
+
+          // Pilot Fish in dedicated right lane (x >= 4.2)
+          pilotFish.forEach((fish, i) => {
+            const ang = -lt * 0.75 + i * 1.9;
+            const fx = 5.0 + Math.cos(ang) * 1.1;
+            const fy = 1.1 + Math.sin(lt * 1.4 + i) * 0.4;
+            const fz = -0.6 + Math.sin(ang) * 1.1;
+            fish.position.set(fx, fy, fz);
+            fish.lookAt(5.0 + Math.cos(ang - 0.15) * 1.1, fy, -0.6 + Math.sin(ang - 0.15) * 1.1);
+            fish.rotateY(Math.PI);
+            fish.userData.tailPivot.rotation.y = Math.sin(t * 10 + i * 2) * 0.32;
+          });
+
+          // Cleaner Wrasses orbiting Stingy at safe radial clearance r = 2.45 (>= 2.0)
+          cleanerWrasses.forEach((fish, i) => {
+            const ang = lt * 1.45 + i * 1.57;
+            const rad = 2.45;
+            const fx = stingy.position.x + Math.cos(ang) * rad;
+            const fy = stingy.position.y + Math.sin(ang * 2.0) * 0.45;
+            const fz = stingy.position.z + Math.sin(ang) * rad;
+            fish.position.set(fx, fy, fz);
+            fish.lookAt(stingy.position.x + Math.cos(ang + 0.2) * rad, fy, stingy.position.z + Math.sin(ang + 0.2) * rad);
+            fish.rotateY(Math.PI);
+            fish.userData.tailPivot.rotation.y = Math.sin(t * 15 + i) * 0.36;
+          });
+
+          // Goofy Reef Shrimp somersaulting in clear foreground pocket
+          goofyShrimp.position.set(3.2 + Math.sin(lt * 1.6) * 0.4, -0.6 + Math.abs(Math.sin(lt * 2.5)) * 0.9, 3.2);
+          goofyShrimp.rotation.set(lt * 3.6, Math.sin(lt) * 0.45, Math.sin(lt * 2.0) * 0.35);
+
+          desiredCamPos.set(Math.sin(lt * 0.16) * 3.0, 1.4, lerp(13.6, 11.4, warnPhase));
+          camTarget.set(0, 0.3, 0.2);
+
+          if (lt < 1.0) fxOp = 1 - smoothstep(0, 1.0, lt);
+          if (lt > 15.0) fxOp = smoothstep(15.0, 16.0, lt);
+        }
+
+        // =================================================================
+        // SCENE 3 (0:32 - 0:47): KELP FOREST & MEETING CHUCHUDU
+        // Kelp strictly at perimeter r >= 7.0; Stingy & Chuchudu stay inside r = 3.4
+        // with guaranteed >= 3.2 units separation
+        // =================================================================
+        else if (t < 47.0) {
+          const lt = t - 32.0;
+          syncWaterAtmosphere('#0b849e', 0.022, '#247482', 0.58);
+          sunLight.intensity = 1.65;
+          sunLight.color.set('#fff5d0');
+          hemiLight.intensity = 1.2;
+          rayUniforms.uColor.value.set('#b4f8ff');
+          rayUniforms.uIntensity.value = 0.96;
+          pMat.color.set('#dcfaff');
+
+          kelpGroup.visible = true;
+          stingy.visible = true;
+          chuchudu.visible = true;
+
+          const orbit = lt * 0.72;
+          const rad = 3.4;
+          const sx = Math.cos(orbit) * rad;
+          const sy = 0.8 + Math.sin(orbit * 2.0) * 0.55;
+          const sz = Math.sin(orbit) * 2.3;
+          stingy.position.set(sx, sy, sz);
+          stingy.scale.setScalar(0.84);
+          stingy.lookAt(
+            Math.cos(orbit + 0.16) * rad,
+            0.8 + Math.sin((orbit + 0.16) * 2.0) * 0.55,
+            Math.sin(orbit + 0.16) * 2.3
+          );
+          stingy.rotateY(Math.PI);
+          updateStingray(stingy, t, { mood: 'happy' });
+
+          // Phase offset 1.45 rad ensures >= 3.6 units separation at all times
+          const cOrb = orbit - 1.45;
+          const cx = Math.cos(cOrb) * rad;
+          const cy = 0.65 + Math.sin(cOrb * 2.0) * 0.55;
+          const cz = Math.sin(cOrb) * 2.3;
+          chuchudu.position.set(cx, cy, cz);
+          chuchudu.scale.setScalar(0.95);
+          chuchudu.lookAt(
+            Math.cos(cOrb + 0.16) * rad,
+            0.65 + Math.sin((cOrb + 0.16) * 2.0) * 0.55,
+            Math.sin(cOrb + 0.16) * 2.3
+          );
+          chuchudu.rotateY(Math.PI);
+          updateHammerhead(chuchudu, t, { mood: 'happy' });
+
+          desiredCamPos.set(Math.sin(lt * 0.12) * 3.0, 1.5, 13.4 - lt * 0.1);
+          camTarget.set(0, 0.65, 0);
+
+          if (lt < 1.0) fxOp = 1 - smoothstep(0, 1.0, lt);
+          if (lt > 14.0) fxOp = smoothstep(14.0, 15.0, lt);
+        }
+
+        // =================================================================
+        // SCENE 4 (0:47 - 1:02): THE DARK TRENCH AMBUSH
+        // Wide walls |x| >= 8.2; Chuchudu holds back at z = +3.8; Stingy at z = 0;
+        // 3 Rogues lunge in 3 distinct lanes (x = -3.4, 0, +3.4)
+        // =================================================================
+        else if (t < 62.0) {
+          const lt = t - 47.0;
+          const dark = smoothstep(0, 4.2, lt);
+          const bgHex = new THREE.Color('#0a3b57').lerp(new THREE.Color('#030914'), dark);
+          syncWaterAtmosphere('#' + bgHex.getHexString(), lerp(0.032, 0.05, dark), '#07111e', 0.04);
+
+          sunLight.intensity = lerp(0.6, 0.16, dark);
+          hemiLight.intensity = 0.42;
+          rayUniforms.uIntensity.value = lerp(0.24, 0.02, dark);
+          pMat.color.set('#84a6c8');
+          pMat.size = 0.34;
+
+          trenchGroup.visible = true;
+
+          if (lt < 12.2) {
+            stingy.visible = true;
+            chuchudu.visible = true;
+
+            // Terrified Chuchudu holds back at z = +3.8
+            chuchudu.position.set(-2.2, 0.1, 3.8);
+            chuchudu.scale.setScalar(0.95);
+            chuchudu.lookAt(0.0, 0.4, -2.0);
+            chuchudu.rotateY(Math.PI);
+            updateHammerhead(chuchudu, t, { mood: lt > 3.0 ? 'guilt' : 'fear', tremble: true });
+
+            // Innocent Stingy glides forward to z = 0.0
+            const prog = smoothstep(0, 9.5, lt);
+            stingy.position.set(0.0, 0.4 + Math.sin(t * 2) * 0.15, lerp(2.2, 0.0, prog));
+            stingy.scale.setScalar(0.84);
+            stingy.rotation.set(0, 0.08, 0);
+            updateStingray(stingy, t, { mood: lt > 8.6 ? 'fear' : 'curious' });
+
+            // 3 Rogue Hammerheads lunge in 3 strictly separated parallel/staggered lanes
+            const lunge = smoothstep(9.0, 12.0, lt);
+            const lanes = [
+              { sx: -3.4, sy: 1.4, sz: -16.0, ex: -3.4, ey: 0.9, ez: -2.8 },
+              { sx:  0.0, sy: 3.1, sz: -18.0, ex:  0.0, ey: 2.3, ez: -3.1 },
+              { sx:  3.4, sy: 1.2, sz: -16.0, ex:  3.4, ey: 0.8, ez: -2.8 }
+            ];
+            rogueSharks.forEach((rk, i) => {
+              const l = lanes[i];
+              rk.visible = lt > 2.0;
+              rk.position.set(
+                lerp(l.sx, l.ex, lunge),
+                lerp(l.sy, l.ey, lunge),
+                lerp(l.sz, l.ez, lunge)
+              );
+              rk.lookAt(l.ex, l.ey - 0.3, 2.0);
+              rk.rotateY(Math.PI);
+              updateHammerhead(rk, t + i * 0.7, { mood: 'angry' });
+            });
+          }
+
+          desiredCamPos.set(-1.2, 1.4, lerp(13.2, 8.2, smoothstep(0, 11.4, lt)));
+          camTarget.set(0.0, 0.5, lerp(0.5, -2.5, smoothstep(0, 11.4, lt)));
+          if (lt >= 9.6 && lt <= 12.2) camShake = smoothstep(9.6, 11.6, lt) * 0.45;
+
+          if (lt < 1.0) {
+            fxBg = '#000000';
+            fxOp = 1 - smoothstep(0, 1.0, lt);
+          } else if (t >= 59.0) {
+            const flash = smoothstep(59.0, 59.4, t);
+            const toBlack = smoothstep(59.4, 60.8, t);
+            if (toBlack < 0.99) {
+              const v = Math.round(255 * (1 - toBlack));
+              fxBg = `rgb(${v},${v},${v})`;
+              fxOp = Math.max(flash, toBlack);
+            } else {
+              fxBg = '#000000';
+              fxOp = 1.0;
+            }
+          }
+        }
+
+        // =================================================================
+        // SCENE 5 (1:02 - 1:17): EMPTY ABYSS & BIOLUMINESCENT AXOLOTL
+        // Axolotl descends cleanly with >= 3.5 units clearance from Stingy
+        // =================================================================
+        else if (t < 77.0) {
+          const lt = t - 62.0;
+          const axoEnter = smoothstep(4.2, 9.6, lt);
+          const bgHex = new THREE.Color('#010307').lerp(new THREE.Color('#031526'), axoEnter);
+          syncWaterAtmosphere('#' + bgHex.getHexString(), 0.042, '#020b16', 0.0);
+          seabed.visible = false;
+
+          sunLight.intensity = 0.12;
+          hemiLight.intensity = lerp(0.2, 0.56, axoEnter);
+          rayUniforms.uColor.value.set('#5cf5f0');
+          rayUniforms.uIntensity.value = axoEnter * 0.56;
+          pMat.color.set('#7cfaff');
+          pMat.size = lerp(0.3, 0.52, axoEnter);
+
+          stingy.visible = true;
+          stingy.position.set(lerp(0, -2.0, axoEnter), Math.sin(t * 1.4) * 0.22, 0.2);
+          stingy.rotation.set(0.12, lerp(0.35, -0.35, axoEnter), 0.16);
+          stingy.scale.setScalar(0.92);
+          updateStingray(stingy, t, {
+            mood: lt < 8.5 ? 'lost' : 'curious',
+            touchNeck: lt < 10.5
+          });
+
+          if (lt > 4.0) {
+            axolotl.visible = true;
+            const axX = 2.1 + Math.sin(lt * 0.55) * 0.45;
+            const axY = lerp(8.5, 1.1, axoEnter) + Math.sin(t * 1.9) * 0.22;
+            const axZ = -0.4 + Math.cos(lt * 0.55) * 0.45;
+            axolotl.position.set(axX, axY, axZ);
+            axolotl.lookAt(stingy.position.x, stingy.position.y, stingy.position.z + 3.5);
+            axolotl.scale.setScalar(0.95);
+            const aAlpha = smoothstep(4.0, 6.0, lt);
+            updateAxolotl(axolotl, t, aAlpha);
+            axolotlPointLight.position.copy(axolotl.position);
+            axolotlPointLight.intensity = 3.9 * aAlpha;
+          }
+
+          desiredCamPos.set(0, 0.8, lerp(9.8, 11.8, axoEnter));
+          camTarget.set(0, 0.3, 0);
+
+          if (lt < 1.8) fxOp = 1 - smoothstep(0, 1.8, lt);
+          if (lt > 14.0) fxOp = smoothstep(14.0, 15.0, lt);
+        }
+
+        // =================================================================
+        // SCENE 6 (1:17 - 1:34): THE WATER-MIRROR OF TRUTH
+        // Mirror cleanly at z = -4.0; Stingy & Axolotl hover side by side at z ~ +0.8
+        // =================================================================
+        else if (t < 94.0) {
+          const lt = t - 77.0;
+          const anger = smoothstep(7.2, 8.8, lt) * (1 - smoothstep(11.0, 12.6, lt));
+          const mirrorSwitch = smoothstep(7.2, 8.8, lt);
+          const switchRipple = Math.sin(clamp((lt - 7.0) / 2.2, 0, 1) * Math.PI);
+
+          const bgHex = new THREE.Color('#031326').lerp(new THREE.Color('#2c0a16'), anger);
+          syncWaterAtmosphere('#' + bgHex.getHexString(), 0.036, '#020c18', 0.0);
+          seabed.visible = false;
+
+          sunLight.intensity = 0.25;
+          hemiLight.intensity = 0.65;
+          rayUniforms.uColor.value.set(anger > 0.3 ? '#ff6478' : '#6cf5ff');
+          rayUniforms.uIntensity.value = 0.36;
+          pMat.color.set(anger > 0.3 ? '#ff8292' : '#7ef8ff');
+          pMat.size = 0.48;
+
+          mirrorGroup.visible = true;
+          mirrorGroup.position.set(0.4, 0.8, -4.0);
+          mirrorGroup.rotation.y = 0.0;
+          mirrorUniforms.uTime.value = t;
+          mirrorUniforms.uAnger.value = anger;
+          mirrorUniforms.uDistort.value = switchRipple;
+          mirrorRing.material.color.set(anger > 0.3 ? '#ff687a' : '#78f6ff');
+          updateMirrorCanvas(t, mirrorSwitch);
+
+          stingy.visible = true;
+          stingy.position.set(-2.9, -0.1 + Math.sin(t * 1.4) * 0.14, 1.0);
+          stingy.rotation.set(0.06, -0.45, 0);
+          stingy.scale.setScalar(0.95);
+          const sMood = lt < 7.2 ? 'weeping' : (lt < 11.4 ? 'angry' : 'weeping');
+          updateStingray(stingy, t, { mood: sMood, touchNeck: lt < 7.5 });
+
+          axolotl.visible = true;
+          axolotl.position.set(3.5, 0.75 + Math.sin(t * 1.6) * 0.18, 0.6);
+          axolotl.rotation.set(0, -0.42, 0);
+          axolotl.scale.setScalar(0.84);
+          updateAxolotl(axolotl, t, 0.92);
+          axolotlPointLight.position.copy(axolotl.position);
+          axolotlPointLight.intensity = 2.9;
+
+          const zoomIn = smoothstep(11.4, 15.8, lt);
+          desiredCamPos.set(lerp(0.0, -1.6, zoomIn), lerp(0.8, 0.4, zoomIn), lerp(12.2, 8.2, zoomIn));
+          camTarget.set(lerp(0.2, -1.2, zoomIn), lerp(0.4, 0.1, zoomIn), lerp(-1.5, -0.5, zoomIn));
+
+          if (lt < 1.0) fxOp = 1 - smoothstep(0, 1.0, lt);
+          if (lt > 16.0) fxOp = smoothstep(16.0, 17.0, lt);
+        }
+
+        // =================================================================
+        // SCENE 7 (1:34 - 1:47): NINE QUIET TIDES — ACCEPTANCE
+        // Swirling dark currents calm into serene bioluminescent streams
+        // =================================================================
+        else if (t < 107.0) {
+          const lt = t - 94.0;
+          const calm = smoothstep(0.0, 9.0, lt);
+          const bgHex = new THREE.Color('#04162c').lerp(new THREE.Color('#092c46'), calm);
+          syncWaterAtmosphere('#' + bgHex.getHexString(), lerp(0.038, 0.024, calm), '#061a2e', 0.0);
+          seabed.visible = false;
+
+          sunLight.intensity = lerp(0.3, 0.85, calm);
+          sunLight.color.set('#b8f8ff');
+          hemiLight.intensity = lerp(0.65, 1.05, calm);
+          rayUniforms.uColor.value.set('#78f8f0');
+          rayUniforms.uIntensity.value = lerp(0.35, 0.9, calm);
+          pMat.color.set('#9cfcff');
+          pMat.size = 0.52;
+
+          stingy.visible = true;
+          stingy.position.set(-1.9 + Math.sin(lt * 0.4) * 0.35, 0.4 + Math.sin(t * 1.4) * 0.25, 0.4);
+          stingy.rotation.set(0.06, -0.22, 0);
+          stingy.scale.setScalar(0.95);
+          updateStingray(stingy, t, { mood: calm > 0.45 ? 'serene' : 'sad', spirit: calm * 0.35 });
+
+          axolotl.visible = true;
+          axolotl.position.set(2.1 + Math.cos(lt * 0.4) * 0.35, 0.9 + Math.cos(t * 1.5) * 0.22, -0.3);
+          axolotl.rotation.set(0, -0.35, 0);
+          axolotl.scale.setScalar(0.92);
+          updateAxolotl(axolotl, t, 0.95);
+          axolotlPointLight.position.copy(axolotl.position);
+          axolotlPointLight.intensity = 3.5;
+
+          desiredCamPos.set(Math.sin(lt * 0.14) * 2.2, 1.1, lerp(11.5, 9.8, calm));
+          camTarget.set(0.0, 0.5, 0.0);
+
+          if (lt < 1.2) fxOp = 1 - smoothstep(0, 1.2, lt);
+          if (lt > 12.0) fxOp = smoothstep(12.0, 13.0, lt);
+        }
+
+        // =================================================================
+        // SCENE 8 (1:47 - 2:03): THE GOLDEN DREAM — "DAIJOUBU YO..."
+        // Chuchudu rests cleanly ON TOP of seabed; Spirit Stingy hovers 2.5 units above
+        // =================================================================
+        else if (t < 123.0) {
+          const lt = t - 107.0;
+          const dissolve = smoothstep(10.8, 15.4, lt);
+
+          syncWaterAtmosphere('#1c3442', 0.026, '#244656', 0.42);
+          seabedUniforms.uCausticColor.value.set('#ffe498');
+
+          sunLight.intensity = 1.2;
+          sunLight.color.set('#ffe294');
+          hemiLight.intensity = 0.9;
+          rayUniforms.uColor.value.set('#ffe28a');
+          rayUniforms.uIntensity.value = 0.96;
+          pMat.color.set('#ffeba8');
+          pMat.size = 0.48;
+
+          // Exact seabed elevation query so Chuchudu rests cleanly ON TOP of sand
+          const cx = -1.2, cz = -0.2;
+          const restY = getSeabedY(cx, cz) + 0.62;
+          chuchudu.visible = true;
+          chuchudu.position.set(cx, restY, cz);
+          chuchudu.rotation.set(0.04, 0.85, 0);
+          chuchudu.scale.setScalar(1.0);
+          updateHammerhead(chuchudu, t, {
+            mood: lt < 5.2 ? 'sleeping' : 'awe',
+            curled: lt < 5.2,
+            bruised: 1 - dissolve
+          });
+
+          // Radiant Spirit Stingy hovers >= 2.5 units above & in front of Chuchudu
+          const sy = lerp(restY + 2.55, restY + 5.6, dissolve) + Math.sin(t * 1.6) * 0.2;
+          if (dissolve < 0.98) {
+            stingy.visible = true;
+            stingy.position.set(1.3, sy, 1.5);
+            stingy.rotation.set(0.14, 0.58, 0);
+            stingy.scale.setScalar(1.02 + dissolve * 0.14);
+            updateStingray(stingy, t, { mood: 'serene', spirit: 1.0, alpha: 1 - dissolve });
+          }
+
+          spiritPointLight.position.set(1.3, sy, 1.5);
+          spiritPointLight.intensity = 4.4 * (1 - dissolve * 0.7);
+
+          gMat.opacity = (0.55 + dissolve * 0.45) * (1 - smoothstep(15.0, 16.0, lt));
+          const ga = gGeo.attributes.position.array;
+          for (let i = 0; i < goldCount; i++) {
+            const d = gData[i];
+            const rise = (lt * 0.18 * d.speed + d.offset) % 1;
+            const rad = d.radius * (0.45 + dissolve * 1.45);
+            ga[i * 3] = 1.3 + Math.cos(d.angle + t * 1.4) * rad;
+            ga[i * 3 + 1] = sy - 1.0 + rise * (5.5 + dissolve * 7.2);
+            ga[i * 3 + 2] = 1.5 + Math.sin(d.angle + t * 1.4) * rad;
+          }
+          gGeo.attributes.position.needsUpdate = true;
+
+          desiredCamPos.set(lerp(0.6, -0.4, lt / 16), lerp(restY + 2.8, restY + 3.6, lt / 16), lerp(11.8, 9.4, smoothstep(3, 12, lt)));
+          camTarget.set(0.0, lerp(restY + 1.2, restY + 2.2, dissolve), 0.5);
+
+          if (lt < 1.2) fxOp = 1 - smoothstep(0, 1.2, lt);
+          if (lt > 15.0) fxOp = smoothstep(15.0, 16.0, lt);
+        }
+
+        // =================================================================
+        // SCENE 9 (2:03 - 2:18): THE ORCA RECKONING & SUNLIT OPEN SEA
+        // Orcas charge in clean parallel lanes toward background trench (z = -14);
+        // Chuchudu swims freely upward into golden sunbeams
+        // =================================================================
+        else {
+          const lt = t - 123.0;
+          const openSea = smoothstep(6.2, 13.5, lt);
+          const bgHex = new THREE.Color('#05162b').lerp(new THREE.Color('#16a4d4'), openSea);
+          syncWaterAtmosphere('#' + bgHex.getHexString(), lerp(0.03, 0.015, openSea), '#12506c', lerp(0.15, 0.55, openSea));
+          seabed.visible = lt < 7.5;
+          trenchGroup.visible = lt < 8.0;
+
+          sunLight.intensity = lerp(0.85, 1.95, openSea);
+          sunLight.color.set('#fff3c4');
+          hemiLight.intensity = lerp(0.7, 1.42, openSea);
+          rayUniforms.uColor.value.set(openSea > 0.35 ? '#fff0b5' : '#80e0ff');
+          rayUniforms.uIntensity.value = lerp(0.45, 1.2, openSea);
+          pMat.color.set('#ebfcff');
+          pMat.size = 0.44;
+
+          // Two Orcas charge in clean parallel lanes (x = -4.8 and +4.8) into dark trench z = -14
+          const charge = smoothstep(0.2, 7.6, lt);
+          if (lt < 8.4) {
+            orcas.forEach((orca, idx) => {
+              orca.visible = true;
+              const ox = idx === 0 ? -4.8 : 4.8;
+              const oy = idx === 0 ? 1.8 : 2.5;
+              const oz = lerp(12 + idx * 4, -22, charge);
+              orca.position.set(ox, oy, oz);
+              orca.rotation.set(0.06, 0.0, 0);
+              orca.userData.tailPivot.rotation.x = Math.sin(t * 6.2 + idx) * 0.34;
+            });
+          }
+
+          // Brave Chuchudu swims forward & upward into volumetric golden sunbeams
+          chuchudu.visible = true;
+          const cy = lerp(0.0, 3.8, openSea) + Math.sin(t * 2.2) * 0.18;
+          const cz = lerp(4.2, -3.5, openSea);
+          chuchudu.position.set(Math.sin(lt * 0.4) * 0.65, cy, cz);
+          chuchudu.rotation.set(lerp(-0.05, 0.32, openSea), lerp(Math.PI, 0.08, smoothstep(4.5, 8.0, lt)), 0);
+          chuchudu.scale.setScalar(1.0);
+          updateHammerhead(chuchudu, t, { mood: openSea > 0.45 ? 'happy' : 'determined' });
+
+          if (openSea > 0.25) {
+            companionSpark.position.set(
+              chuchudu.position.x + 2.2 + Math.sin(t * 2.6) * 0.2,
+              chuchudu.position.y + 0.9 + Math.cos(t * 2.2) * 0.2,
+              chuchudu.position.z - 0.3
+            );
+            companionSpark.material.opacity = smoothstep(0.25, 0.65, openSea) * 0.92;
+            spiritPointLight.position.copy(companionSpark.position);
+            spiritPointLight.intensity = 2.0 * openSea;
+          }
+
+          desiredCamPos.set(lerp(0.0, 2.6, openSea), lerp(1.2, 2.4, openSea), lerp(13.8, 9.2, openSea));
+          camTarget.set(chuchudu.position.x, chuchudu.position.y, lerp(-1.5, chuchudu.position.z, openSea));
+
+          if (lt < 1.0) fxOp = 1 - smoothstep(0, 1.0, lt);
+          if (t > 135.4) fxOp = smoothstep(135.4, 137.8, t);
+        }
+
+        if (camShake > 0) {
+          desiredCamPos.x += (Math.random() - 0.5) * camShake;
+          desiredCamPos.y += (Math.random() - 0.5) * camShake;
+        }
+
+        fxOverlay.style.backgroundColor = fxBg;
+        fxOverlay.style.opacity = String(clamp(fxOp, 0, 1));
+
+        updateParticles(t, dt);
+        applyCamera(dt);
+      }
+
+      function applyCamera(dt) {
+        if (state.freeOrbit) {
+          const r = state.orbitDist;
+          const targetX = camTarget.x + r * Math.sin(state.orbitYaw) * Math.cos(state.orbitPitch);
+          const targetY = camTarget.y + r * Math.sin(state.orbitPitch);
+          const targetZ = camTarget.z + r * Math.cos(state.orbitYaw) * Math.cos(state.orbitPitch);
+          camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), clamp(dt * 8, 0.05, 1));
+          camera.lookAt(camTarget);
+        } else {
+          const px = desiredCamPos.x + state.mouseNormX * 0.65;
+          const py = desiredCamPos.y - state.mouseNormY * 0.42;
+          camera.position.lerp(new THREE.Vector3(px, py, desiredCamPos.z), clamp(dt * 4.5, 0.05, 1));
+          camera.lookAt(camTarget);
+        }
+      }
+
+      // =====================================================================
+      // SUBTITLES, HUD & TIMELINE CONTROLS
+      // =====================================================================
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function updateSubtitles(t) {
+        if (state.mode === 'intro' || state.mode === 'ended') {
+          subtitleText.classList.remove('visible', 'gold');
+          state.activeSubtitleIdx = -1;
+          return;
+        }
+        let found = -1;
+        for (let i = 0; i < SUBTITLES.length; i++) {
+          if (t >= SUBTITLES[i].start && t <= SUBTITLES[i].end) {
+            found = i;
+            break;
+          }
+        }
+        if (found !== state.activeSubtitleIdx) {
+          state.activeSubtitleIdx = found;
+          if (found === -1) {
+            subtitleText.classList.remove('visible');
+          } else {
+            const sub = SUBTITLES[found];
+            subtitleText.textContent = sub.text;
+            subtitleText.classList.toggle('gold', Boolean(sub.gold));
+            subtitleText.classList.add('visible');
+          }
+        }
+      }
+
+      function updateHUD(t) {
+        const pct = clamp((t / FILM_DURATION) * 100, 0, 100);
+        timelineProgress.style.width = `${pct}%`;
+        timelineThumb.style.left = `${pct}%`;
+        hudTimecode.textContent = `${formatTime(t)} / ${formatTime(FILM_DURATION)}`;
+        const cur = SCENES.find(s => t >= s.start && t < s.end) || SCENES[SCENES.length - 1];
+        hudSceneLabel.textContent = cur.name;
+      }
+
+      function showHUD() {
+        if (state.mode === 'intro' || state.mode === 'ended') return;
+        hud.classList.add('visible');
+        clearTimeout(state.hudTimeout);
+        if (state.mode === 'playing') {
+          state.hudTimeout = setTimeout(() => {
+            if (!state.isScrubbing && state.mode === 'playing') hud.classList.remove('visible');
+          }, 2800);
+        }
+      }
+
+      function buildSceneMarkers() {
+        for (let i = 1; i < SCENES.length; i++) {
+          const m = document.createElement('div');
+          m.className = 'scene-marker';
+          m.style.left = `${(SCENES[i].start / FILM_DURATION) * 100}%`;
+          timelineTrack.appendChild(m);
+        }
+      }
+
+      function syncPlayPauseUI() {
+        const playing = state.mode === 'playing';
+        iconPlay.style.display = playing ? 'none' : 'block';
+        iconPause.style.display = playing ? 'block' : 'none';
+        playPauseLabel.textContent = playing ? 'Pause' : 'Play';
+      }
+
+      function startFilm(fromTime = 0) {
+        audio.init();
+        state.time = fromTime;
+        state.mode = 'playing';
+        state.lastTimestamp = performance.now();
+        audio.resetTriggers(fromTime);
+        introOverlay.classList.add('hidden');
+        outroOverlay.classList.add('hidden');
+        syncPlayPauseUI();
+        showHUD();
+      }
+
+      function togglePlayPause() {
+        if (state.mode === 'intro' || state.mode === 'ended') {
+          startFilm(0);
+          return;
+        }
+        if (state.mode === 'playing') {
+          state.mode = 'paused';
+        } else {
+          audio.init();
+          state.mode = 'playing';
+          state.lastTimestamp = performance.now();
+        }
+        syncPlayPauseUI();
+        showHUD();
+      }
+
+      function seekTo(newTime) {
+        state.time = clamp(newTime, 0, FILM_DURATION - 0.05);
+        audio.resetTriggers(state.time);
+        if (state.mode === 'ended') {
+          outroOverlay.classList.add('hidden');
+          state.mode = 'playing';
+          state.lastTimestamp = performance.now();
+          syncPlayPauseUI();
+        }
+        updateSubtitles(state.time);
+        updateHUD(state.time);
+        showHUD();
+      }
+
+      function skipScene(delta) {
+        const idx = SCENES.findIndex(s => state.time >= s.start && state.time < s.end);
+        const cur = idx === -1 ? SCENES.length - 1 : idx;
+        if (delta < 0 && state.time - SCENES[cur].start > 2.2) {
+          seekTo(SCENES[cur].start);
+        } else {
+          seekTo(SCENES[clamp(cur + delta, 0, SCENES.length - 1)].start);
+        }
+      }
+
+      function toggleMute() {
+        state.muted = !state.muted;
+        audio.setMuted(state.muted);
+        iconVolOn.style.display = state.muted ? 'none' : 'block';
+        iconVolOff.style.display = state.muted ? 'block' : 'none';
+        muteLabel.textContent = state.muted ? 'Muted' : 'Sound';
+        showHUD();
+      }
+
+      function toggleCamMode() {
+        state.freeOrbit = !state.freeOrbit;
+        if (state.freeOrbit) {
+          const offset = camera.position.clone().sub(camTarget);
+          state.orbitDist = clamp(offset.length(), 6, 22);
+          state.orbitYaw = Math.atan2(offset.x, offset.z);
+          state.orbitPitch = clamp(Math.asin(clamp(offset.y / state.orbitDist, -0.9, 0.9)), -0.65, 0.75);
+        }
+        btnCamMode.classList.toggle('active', state.freeOrbit);
+        camModeLabel.textContent = state.freeOrbit ? 'Free Orbit' : 'Cinema Cam';
+        orbitHint.classList.toggle('visible', state.freeOrbit);
+        showHUD();
+      }
+
+      // =====================================================================
+      // RESPONSIVE RESIZE & 2.39:1 LETTERBOX
+      // =====================================================================
+      function onResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+
+        const targetH = w / 2.39;
+        const barH = Math.round(Math.min(Math.max(0, (h - targetH) * 0.5), h * 0.14));
+        letterboxTop.style.height = `${barH}px`;
+        letterboxBottom.style.height = `${barH}px`;
+        subtitleContainer.style.bottom = `${Math.max(barH + 22, 68)}px`;
+        orbitHint.style.top = `${barH + 14}px`;
+      }
+
+      // =====================================================================
+      // INTERACTION LISTENERS (MOUSE, TOUCH, KEYBOARD)
+      // =====================================================================
+      playFilmBtn.addEventListener('click', () => startFilm(0));
+      replayFilmBtn.addEventListener('click', () => startFilm(0));
+      btnPlayPause.addEventListener('click', togglePlayPause);
+      btnPrevScene.addEventListener('click', () => skipScene(-1));
+      btnNextScene.addEventListener('click', () => skipScene(1));
+      btnCamMode.addEventListener('click', toggleCamMode);
+      btnMute.addEventListener('click', toggleMute);
+
+      webglContainer.addEventListener('mousedown', (e) => {
+        state.isDragging = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        showHUD();
+      });
+      window.addEventListener('mouseup', () => { state.isDragging = false; });
+      window.addEventListener('mousemove', (e) => {
+        state.mouseNormX = (e.clientX / window.innerWidth) * 2 - 1;
+        state.mouseNormY = (e.clientY / window.innerHeight) * 2 - 1;
+        if (state.isDragging && state.freeOrbit) {
+          const dx = e.clientX - state.dragStartX;
+          const dy = e.clientY - state.dragStartY;
+          state.dragStartX = e.clientX;
+          state.dragStartY = e.clientY;
+          state.orbitYaw -= dx * 0.007;
+          state.orbitPitch = clamp(state.orbitPitch + dy * 0.005, -0.65, 0.85);
+        }
+        showHUD();
+      });
+
+      webglContainer.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          state.isDragging = true;
+          state.dragStartX = e.touches[0].clientX;
+          state.dragStartY = e.touches[0].clientY;
+        }
+        showHUD();
+      }, { passive: true });
+      webglContainer.addEventListener('touchmove', (e) => {
+        if (state.isDragging && state.freeOrbit && e.touches.length === 1) {
+          const dx = e.touches[0].clientX - state.dragStartX;
+          const dy = e.touches[0].clientY - state.dragStartY;
+          state.dragStartX = e.touches[0].clientX;
+          state.dragStartY = e.touches[0].clientY;
+          state.orbitYaw -= dx * 0.008;
+          state.orbitPitch = clamp(state.orbitPitch + dy * 0.006, -0.65, 0.85);
+        }
+      }, { passive: true });
+      webglContainer.addEventListener('touchend', () => { state.isDragging = false; });
+
+      function scrubClientX(clientX) {
+        const rect = timelineTrack.getBoundingClientRect();
+        seekTo(clamp((clientX - rect.left) / rect.width, 0, 1) * FILM_DURATION);
+      }
+      timelineWrap.addEventListener('pointerdown', (e) => {
+        state.isScrubbing = true;
+        timelineWrap.setPointerCapture(e.pointerId);
+        scrubClientX(e.clientX);
+      });
+      timelineWrap.addEventListener('pointermove', (e) => {
+        if (state.isScrubbing) scrubClientX(e.clientX);
+      });
+      timelineWrap.addEventListener('pointerup', () => {
+        state.isScrubbing = false;
+        showHUD();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') { e.preventDefault(); togglePlayPause(); }
+        else if (e.code === 'ArrowRight') skipScene(1);
+        else if (e.code === 'ArrowLeft') skipScene(-1);
+        else if (e.code === 'KeyM') toggleMute();
+        else if (e.code === 'KeyC') toggleCamMode();
+      });
+
+      window.addEventListener('resize', onResize);
+
+      // =====================================================================
+      // MAIN ANIMATION LOOP
+      // =====================================================================
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - (state.lastTimestamp || now)) / 1000, 0.1);
+        state.lastTimestamp = now;
+
+        if (state.mode === 'playing') {
+          state.time += dt;
+          if (state.time >= FILM_DURATION) {
+            state.time = FILM_DURATION;
+            state.mode = 'ended';
+            hud.classList.remove('visible');
+            outroOverlay.classList.remove('hidden');
+            syncPlayPauseUI();
+          }
+          audio.update(state.time, state.mode === 'playing');
+          updateSubtitles(state.time);
+          updateHUD(state.time);
+        } else {
+          audio.update(state.time, false);
+        }
+
+        directFilm(state.time, dt);
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        buildSceneMarkers();
+        onResize();
+        state.lastTimestamp = performance.now();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
