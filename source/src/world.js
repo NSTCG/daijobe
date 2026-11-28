@@ -176,11 +176,11 @@ function makeWorld(D, T, flyPts, POSES) {
   };
   // hand-placed columns framing the viewpoints: x, z, kind, density
   for (const p of [[...rel(0, 11, -8.5), 0], [...rel(0, 16, -10.5), 0], [...rel(0, 21, -9), 0], [...rel(0, 9, 7), 0], [...rel(0, 14, 9.5), 0], [...rel(0, 19, 8), 0], [...rel(0, 26, 6), 0],
-    [...rel(5, 6.5, 5.2), 1], [...rel(5, 12, 7), 1], [...rel(5, 15, -8), 0], [...rel(5, 22, -5), 1], [...rel(3, 12, -5.5), 0], [...rel(3, 16, 5.5), 0], [...rel(3, 20, -4.5), 0], [...rel(3, 25, 6), 0], [...rel(3, 13, 8), 0], [...rel(3, 30, -7), 0], [24, 62, 1], [-6, 96, 1], [20, 96, 2], [-10, 70, 0], [16, 52, 1],
-    [...rel(4, 15, -9), 0, 1.2], [...rel(4, 19, -13), 0, 1.2], [...rel(4, 23, -8.5), 0, 1.2], [...rel(4, 25, -15), 0, 1.2],
-    [...rel(4, 25, 0.5), 2, 1.2], [...rel(4, 27, -3), 2, 1.2], [...rel(4, 28, 3.5), 2, 1.2], [...rel(4, 31, 0), 0, 1.3], [...rel(4, 33, -5), 0, 1.3], [...rel(4, 33, 5), 0, 1.3], [...rel(4, 21, 9), 0, 1.2], [...rel(4, 27, 11), 0, 1.2],
-    [...rel(2, 6.5, -5.5), 0, 1.5], [...rel(2, 9.5, -8), 0, 1.3], [...rel(2, 8, 6), 0, 1.4], [...rel(2, 12, 3.6), 0, 1.3], [...rel(2, 17, -2.5), 0, 1.2], [...rel(2, 21, 4), 0, 1.2], [...rel(2, 12, -4.5), 2, 1.2], [...rel(2, 27, -9), 0, 1.2], [...rel(2, 30, 8.5), 0, 1.2], [...rel(2, 37, -3), 0, 1.1],
-    [...rel(2, 13.5, 6.5), 0, 1.3], [...rel(2, 14.5, -7), 0, 1.3], [...rel(2, 6.5, 6.5), 0, 1.3], [...rel(2, 9, -8), 2, 1.3]]) tryColumn(p[0], p[1], p[2], true, p[3]);
+  [...rel(5, 6.5, 5.2), 1], [...rel(5, 12, 7), 1], [...rel(5, 15, -8), 0], [...rel(5, 22, -5), 1], [...rel(3, 12, -5.5), 0], [...rel(3, 16, 5.5), 0], [...rel(3, 20, -4.5), 0], [...rel(3, 25, 6), 0], [...rel(3, 13, 8), 0], [...rel(3, 30, -7), 0], [24, 62, 1], [-6, 96, 1], [20, 96, 2], [-10, 70, 0], [16, 52, 1],
+  [...rel(4, 15, -9), 0, 1.2], [...rel(4, 19, -13), 0, 1.2], [...rel(4, 23, -8.5), 0, 1.2], [...rel(4, 25, -15), 0, 1.2],
+  [...rel(4, 25, 0.5), 2, 1.2], [...rel(4, 27, -3), 2, 1.2], [...rel(4, 28, 3.5), 2, 1.2], [...rel(4, 31, 0), 0, 1.3], [...rel(4, 33, -5), 0, 1.3], [...rel(4, 33, 5), 0, 1.3], [...rel(4, 21, 9), 0, 1.2], [...rel(4, 27, 11), 0, 1.2],
+  [...rel(2, 6.5, -5.5), 0, 1.5], [...rel(2, 9.5, -8), 0, 1.3], [...rel(2, 8, 6), 0, 1.4], [...rel(2, 12, 3.6), 0, 1.3], [...rel(2, 17, -2.5), 0, 1.2], [...rel(2, 21, 4), 0, 1.2], [...rel(2, 12, -4.5), 2, 1.2], [...rel(2, 27, -9), 0, 1.2], [...rel(2, 30, 8.5), 0, 1.2], [...rel(2, 37, -3), 0, 1.1],
+  [...rel(2, 13.5, 6.5), 0, 1.3], [...rel(2, 14.5, -7), 0, 1.3], [...rel(2, 6.5, 6.5), 0, 1.3], [...rel(2, 9, -8), 2, 1.3]]) tryColumn(p[0], p[1], p[2], true, p[3]);
   // random columns across the world
   rseed(2);
   for (let i = 0; i < 15000; i++) {
@@ -329,13 +329,15 @@ function makeWorld(D, T, flyPts, POSES) {
     start[nCells] = n;
     const buf = new ArrayBuffer(n * 36), f = new Float32Array(buf), u8 = new Uint8Array(buf), lo = new Float32Array(nCells).fill(1e9), hi = new Float32Array(nCells).fill(-1e9);
     let k = 0;
-    for (let c = 0; c < nCells; c++) { const a = L[c]; for (let i = 0, idx = 0; i < a.length; i += 12, idx++) if (!(idx % step) || a[i + 8] === 1) {
-      for (let j = 0; j < 8; j++) f[k * 9 + j] = a[i + j];
-      f[k * 9 + 6] *= wm;
-      u8[k * 36 + 32] = a[i + 8]; u8[k * 36 + 33] = a[i + 9] * 255; u8[k * 36 + 34] = a[i + 10] * 255; u8[k * 36 + 35] = a[i + 11] * 255;
-      const y = a[i + 1], l = a[i + 3]; if (y - l < lo[c]) lo[c] = y - l; if (y + l > hi[c]) hi[c] = y + l;
-      k++;
-    } }
+    for (let c = 0; c < nCells; c++) {
+      const a = L[c]; for (let i = 0, idx = 0; i < a.length; i += 12, idx++) if (!(idx % step) || a[i + 8] === 1) {
+        for (let j = 0; j < 8; j++) f[k * 9 + j] = a[i + j];
+        f[k * 9 + 6] *= wm;
+        u8[k * 36 + 32] = a[i + 8]; u8[k * 36 + 33] = a[i + 9] * 255; u8[k * 36 + 34] = a[i + 10] * 255; u8[k * 36 + 35] = a[i + 11] * 255;
+        const y = a[i + 1], l = a[i + 3]; if (y - l < lo[c]) lo[c] = y - l; if (y + l > hi[c]) hi[c] = y + l;
+        k++;
+      }
+    }
     return { buf, n, start, lo, hi };
   };
 
@@ -363,15 +365,25 @@ function makeWorld(D, T, flyPts, POSES) {
     gm[o] = magAt(x, z) * 255; gm[o + 2] = zoneP(x, z) * 255; gm[o + 3] = sstep(0.42, 0.6, fbm(x * 0.04, 3, z * 0.04, 3)) * 255;
   }
 
-  // --- fish schools + mantas
+  // --- fish schools + animated megafauna (cx, cy, cz, orbitR, phase, omega, scale, seed)
   const fish = [];
   rseed(14);
   const SCH = [[-2, -36, -10, 15, 520, 0.3, 1, 0.945], [8, -30, -70, 22, 420, 0.32, -1], [48, -30, 14, 18, 360, 0.3, 1], [-58, -30, -8, 11, 420, 0.28, -1, 0.3], [8, -36, 84, 16, 320, 0.28, 1],
-    [-90, -28, -70, 25, 300, 0.3, 1], [95, -30, 70, 25, 300, 0.3, -1], [0, -22, 20, 30, 380, 0.34, -1], [-30, -30, -100, 18, 300, 0.3, 1], [16, -36, 30, 12, 300, 0.3, 1], [-48, -34, -58, 12, 300, 0.3, -1], [-45, -35, 38, 14, 320, 0.3, 1]];
+  [-90, -28, -70, 25, 300, 0.3, 1], [95, -30, 70, 25, 300, 0.3, -1], [0, -22, 20, 30, 380, 0.34, -1], [-30, -30, -100, 18, 300, 0.3, 1], [16, -36, 30, 12, 300, 0.3, 1], [-48, -34, -58, 12, 300, 0.3, -1], [-45, -35, 38, 14, 320, 0.3, 1]];
   const fDiv = LV > 1 ? 3 : 1;
   for (const s of SCH) { const ss = s[7] === undefined ? rnd() : s[7], cnt = Math.max(20, Math.round(s[4] / fDiv)); for (let i = 0; i < cnt; i++) fish.push(s[0], s[1], s[2], s[3], rnd(), s[6] * 1.9 / s[3], s[5], ss); }
+
   const mantas = [];
   for (const m of [[1, -28, 3.5, 14, 3.012, 0.085, 3.6, 0.1], [49, -31, 24.5, 5, 0.029, -0.08, 3.7, 0.4], [0, -14, -80, 34, 0.3, 0.06, 5.2, 0.7], [-50, -18, 20, 26, 5, -0.075, 3.8, 0.55], [10, -16, 86, 26, 2.2, 0.07, 4.4, 0.85], [20, -11, -20, 46, 4.2, -0.045, 5.6, 0.25]]) mantas.push(...m);
+
+  const orcas = [];
+  for (const o of [[4, -12, -82, 36, 0.8, 0.042, 6.2, 0.15], [-18, -10, 18, 42, 2.7, -0.038, 6.8, 0.55], [34, -14, -42, 30, 4.9, 0.045, 5.8, 0.82]]) orcas.push(...o);
+
+  const hammerheads = [];
+  for (const h of [[52, -24, 18, 22, 1.1, 0.072, 4.2, 0.2], [-58, -22, 6, 18, 3.8, -0.068, 4.5, 0.6], [2, -24, -16, 20, 0.4, 0.075, 4.0, 0.35], [12, -22, 82, 24, 5.1, -0.065, 4.6, 0.9]]) hammerheads.push(...h);
+
+  const axolotls = [];
+  for (const a of [[6, -29, 80, 16, 1.4, 0.055, 4.2, 0.25], [-4, -32, 10, 14, 4.2, -0.058, 3.8, 0.65], [8, -28, -76, 20, 2.5, 0.05, 4.5, 0.88]]) axolotls.push(...a);
 
   // --- drifting particles
   const snow = new Float32Array(9000 * 4);
@@ -388,7 +400,14 @@ function makeWorld(D, T, flyPts, POSES) {
     for (let c = 0; c < nCells; c++) { const a = L[c]; for (let i = 0; i < a.length; i += 12) { for (let j = 0; j < 12; j++) data[k++] = a[i + j]; lo[c] = min(lo[c], a[i + 1] - 3); hi[c] = max(hi[c], a[i + 1] + 3); } }
     return { data, n, start, lo, hi };
   };
-  return { gy, glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC), big: pack(big), bigF: pack(big, LV > 1 ? 1 : 2, LV > 1 ? 1.45 : 1.5), small: pack(small), solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles), volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas), snow };
+  return {
+    gy, glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC),
+    big: pack(big), bigF: pack(big, LV > 1 ? 1 : 2, LV > 1 ? 1.45 : 1.5), small: pack(small),
+    solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles),
+    volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas),
+    orcas: new Float32Array(orcas), hammerheads: new Float32Array(hammerheads), axolotls: new Float32Array(axolotls),
+    snow,
+  };
 }
 const fract = (x) => x - floor(x);
 
@@ -515,6 +534,325 @@ function meshManta() {
   }
   return m;
 }
+// helper: loft an airfoil fin from spanwise sections [pLead, pTrail, halfThickness]
+function addFin(m, secs, M = LV > 1 ? 8 : 14) {
+  const N = secs.length, rings = [];
+  for (let j = 0; j < N; j++) {
+    const [p0, p1, th] = secs[j];
+    const pPrev = secs[max(j - 1, 0)], pNext = secs[min(j + 1, N - 1)];
+    const sx = (pNext[0][0] + pNext[1][0] - pPrev[0][0] - pPrev[1][0]) * 0.5;
+    const sy = (pNext[0][1] + pNext[1][1] - pPrev[0][1] - pPrev[1][1]) * 0.5;
+    const sz = (pNext[0][2] + pNext[1][2] - pPrev[0][2] - pPrev[1][2]) * 0.5;
+    const lx = p0[0] - p1[0], ly = p0[1] - p1[1], lz = p0[2] - p1[2];
+    let nx = ly * sz - lz * sy, ny = lz * sx - lx * sz, nz = lx * sy - ly * sx;
+    const nl = hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    const ring = [];
+    for (let k = 0; k < M; k++) {
+      const a = k / M * TAU, c = 0.5 + 0.5 * cos(a), s = sin(a) * (0.65 + 0.35 * cos(a));
+      ring.push(m.v(mix(p1[0], p0[0], c) + nx * th * s, mix(p1[1], p0[1], c) + ny * th * s, mix(p1[2], p0[2], c) + nz * th * s, 0));
+    }
+    rings.push(ring);
+  }
+  for (let j = 0; j < N - 1; j++) for (let k = 0; k < M; k++) { const k2 = (k + 1) % M; m.quad(rings[j][k], rings[j + 1][k], rings[j + 1][k2], rings[j][k2]); }
+  // cap fin tip
+  const last = rings[N - 1], [t0, t1] = secs[N - 1], tc = m.v((t0[0] + t1[0]) * 0.5, (t0[1] + t1[1]) * 0.5, (t0[2] + t1[2]) * 0.5, 0);
+  for (let k = 0; k < M; k++) m.tri(last[k], tc, last[(k + 1) % M]);
+}
+
+// orca whale: nose +z, tail -z, dorsal +y; aux = spine swim weight (0 head -> 1 fluke tip) for vertical undulation
+function meshOrca() {
+  const m = new Mesh(), NZ = LV > 1 ? 26 : 44, M = LV > 1 ? 12 : 20, rings = [];
+  for (let i = 0; i <= NZ; i++) {
+    const t = i / NZ, z = mix(1.15, -1.08, t);
+    const env = pow(max(sin(t * PI), 0), 0.55);
+    const melon = 0.075 * exp(-pow((t - 0.14) / 0.1, 2));
+    const tailTap = mix(1, 0.24, sstep(0.52, 0.96, t));
+    const rx = (0.24 * env * tailTap + 0.008) * (1 - 0.15 * sstep(0.65, 1, t));
+    const ry = (0.27 * env * tailTap + melon + 0.008) * (1 + 0.22 * sstep(0.7, 0.98, t));
+    const yc = 0.03 * exp(-pow((t - 0.16) / 0.14, 2)) - 0.04 * sstep(0.55, 1, t);
+    const ring = [];
+    for (let k = 0; k < M; k++) {
+      const a = k / M * TAU, sa = sin(a), ca = cos(a);
+      const flat = sa < 0 ? 0.86 : 1.05; // slightly flatter belly, fuller dorsal ridge
+      ring.push(m.v(rx * ca, yc + ry * sa * flat, z, 0));
+    }
+    rings.push(ring);
+  }
+  for (let i = 0; i < NZ; i++) for (let k = 0; k < M; k++) { const k2 = (k + 1) % M; m.quad(rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k2]); }
+
+  // tall iconic dorsal fin
+  const dors = [];
+  for (let j = 0; j <= 10; j++) {
+    const u = j / 10, y = 0.16 + u * 0.56;
+    const zl = 0.08 - 0.26 * pow(u, 1.3), zt = -0.26 - 0.08 * pow(u, 1.5);
+    dors.push([[0, y, zl], [0, y, zt], 0.036 * pow(1 - u, 0.75) + 0.003]);
+  }
+  addFin(m, dors);
+
+  // broad rounded paddle pectoral flippers
+  for (const sx of [-1, 1]) {
+    const pec = [];
+    for (let j = 0; j <= 10; j++) {
+      const u = j / 10, x = sx * (0.16 + u * 0.44), y = -0.09 - u * 0.14;
+      const chord = 0.24 * pow(max(sin(u * PI * 0.86 + 0.25), 0), 0.65);
+      const zc = 0.34 - u * 0.22;
+      pec.push([[x, y, zc + chord * 0.55], [x, y, zc - chord * 0.45], 0.026 * pow(1 - u, 0.7) + 0.003]);
+    }
+    addFin(m, pec);
+  }
+
+  // wide horizontal tail flukes with central notch
+  const NF = LV > 1 ? 18 : 30, MF = LV > 1 ? 8 : 14, fr = [];
+  for (let j = 0; j <= NF; j++) {
+    const u = j / NF * 2 - 1, au = abs(u), x = u * 0.52;
+    const zl = -0.98 - 0.22 * pow(au, 1.15), zt = -1.24 - 0.14 * pow(au, 1.2) + 0.07 * exp(-pow(au / 0.08, 2));
+    const th = 0.026 * pow(1 - au, 0.85) + 0.003, ring = [];
+    for (let k = 0; k < MF; k++) {
+      const a = k / MF * TAU;
+      ring.push(m.v(x, -0.04 + th * sin(a) * (0.62 + 0.38 * cos(a)), mix(zt, zl, 0.5 + 0.5 * cos(a)), 0));
+    }
+    fr.push(ring);
+  }
+  for (let j = 0; j < NF; j++) for (let k = 0; k < MF; k++) { const k2 = (k + 1) % MF; m.quad(fr[j][k], fr[j + 1][k], fr[j + 1][k2], fr[j][k2]); }
+
+  // assign smooth spine swim weight to aux (0 at head/chest -> 1 at tail fluke tips)
+  for (let k = 0; k < m.aux.length; k++) m.aux[k] = pow(clamp((0.35 - m.p[k * 3 + 2]) / 1.72, 0, 1), 1.4);
+  return m;
+}
+
+// hammerhead shark: nose +z, tail -z, dorsal +y; aux = spine swim weight (0 head -> 1 caudal tip) for lateral S-wave
+function meshHammerhead() {
+  const m = new Mesh(), NZ = LV > 1 ? 26 : 44, M = LV > 1 ? 12 : 18, rings = [];
+  for (let i = 0; i <= NZ; i++) {
+    const t = i / NZ, z = mix(1.02, -0.96, t);
+    const env = pow(max(sin(t * PI), 0), 0.62);
+    const taper = mix(1, 0.18, sstep(0.45, 0.98, t));
+    const rx = 0.175 * env * taper + 0.006;
+    const ry = 0.185 * env * taper + 0.006;
+    const yc = 0.02 * sin(t * PI);
+    const ring = [];
+    for (let k = 0; k < M; k++) {
+      const a = k / M * TAU, sa = sin(a), ca = cos(a);
+      ring.push(m.v(rx * ca, yc + ry * sa * (sa < 0 ? 0.72 : 1.08), z, 0));
+    }
+    rings.push(ring);
+  }
+  for (let i = 0; i < NZ; i++) for (let k = 0; k < M; k++) { const k2 = (k + 1) % M; m.quad(rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k2]); }
+
+  // cephalofoil (wide flattened hammer head with eye stalks at tips)
+  const NH = LV > 1 ? 20 : 34, MH = LV > 1 ? 10 : 16, hr = [];
+  for (let j = 0; j <= NH; j++) {
+    const u = j / NH * 2 - 1, au = abs(u), x = u * 0.45;
+    const zl = 1.07 - 0.11 * pow(au, 1.3) - 0.02 * exp(-pow(au / 0.12, 2));
+    const zt = 0.87 - 0.13 * pow(au, 1.15) - 0.04 * exp(-pow(au / 0.25, 2));
+    const eyeBulb = 0.022 * exp(-pow((au - 0.94) / 0.09, 2));
+    const th = 0.036 * pow(1 - au * 0.55, 0.8) + 0.03 * exp(-pow(au / 0.24, 2)) + eyeBulb;
+    const y0 = 0.01 - 0.015 * au * au, ring = [];
+    for (let k = 0; k < MH; k++) {
+      const a = k / MH * TAU;
+      ring.push(m.v(x, y0 + th * sin(a) * (0.68 + 0.32 * cos(a)), mix(zt, zl, 0.5 + 0.5 * cos(a)), 0));
+    }
+    hr.push(ring);
+  }
+  for (let j = 0; j < NH; j++) for (let k = 0; k < MH; k++) { const k2 = (k + 1) % MH; m.quad(hr[j][k], hr[j + 1][k], hr[j + 1][k2], hr[j][k2]); }
+
+  // tall falcate first dorsal fin
+  const d1 = [];
+  for (let j = 0; j <= 10; j++) {
+    const u = j / 10, y = 0.12 + u * 0.44;
+    const zl = 0.24 - 0.34 * pow(u, 1.15), zt = -0.10 - 0.16 * pow(u, 1.4);
+    d1.push([[0, y, zl], [0, y, zt], 0.022 * pow(1 - u, 0.8) + 0.002]);
+  }
+  addFin(m, d1);
+
+  // second smaller dorsal fin + anal fin
+  const d2 = [];
+  for (let j = 0; j <= 5; j++) {
+    const u = j / 5, y = 0.04 + u * 0.13;
+    d2.push([[0, y, -0.54 - 0.12 * u], [0, y, -0.68 - 0.04 * u], 0.01 * (1 - u * 0.8)]);
+  }
+  addFin(m, d2, 8);
+  const an = [];
+  for (let j = 0; j <= 5; j++) {
+    const u = j / 5, y = -0.04 - u * 0.11;
+    an.push([[0, y, -0.56 - 0.11 * u], [0, y, -0.70 - 0.04 * u], 0.009 * (1 - u * 0.8)]);
+  }
+  addFin(m, an, 8);
+
+  // swept-back pectoral & pelvic fins
+  for (const sx of [-1, 1]) {
+    const pec = [];
+    for (let j = 0; j <= 10; j++) {
+      const u = j / 10, x = sx * (0.12 + u * 0.54), y = -0.06 - u * 0.12;
+      pec.push([[x, y, 0.44 - 0.38 * pow(u, 1.1)], [x, y, 0.14 - 0.26 * pow(u, 1.15)], 0.018 * pow(1 - u, 0.75) + 0.002]);
+    }
+    addFin(m, pec);
+    const pel = [];
+    for (let j = 0; j <= 5; j++) {
+      const u = j / 5, x = sx * (0.06 + u * 0.17), y = -0.05 - u * 0.05;
+      pel.push([[x, y, -0.26 - 0.12 * u], [x, y, -0.40 - 0.06 * u], 0.01 * (1 - u * 0.8)]);
+    }
+    addFin(m, pel, 8);
+  }
+
+  // heterocercal caudal fin (long swept upper lobe + shorter lower lobe)
+  const cu = [];
+  for (let j = 0; j <= 10; j++) {
+    const u = j / 10, y = 0.0 + u * 0.46;
+    cu.push([[0, y, -0.88 - 0.50 * pow(u, 1.05)], [0, y, -1.04 - 0.39 * pow(u, 1.15)], 0.016 * pow(1 - u, 0.8) + 0.002]);
+  }
+  addFin(m, cu);
+  const cl = [];
+  for (let j = 0; j <= 7; j++) {
+    const u = j / 7, y = 0.0 - u * 0.24;
+    cl.push([[0, y, -0.88 - 0.24 * pow(u, 1.05)], [0, y, -1.04 - 0.14 * pow(u, 1.1)], 0.014 * pow(1 - u, 0.8) + 0.002]);
+  }
+  addFin(m, cl, 10);
+
+  // assign smooth lateral swim wave weight to aux (0 at hammer head -> 1 at caudal tip)
+  for (let k = 0; k < m.aux.length; k++) m.aux[k] = pow(clamp((0.55 - m.p[k * 3 + 2]) / 1.98, 0, 1), 1.35);
+  return m;
+}
+
+// big axolotl: nose +z, tail -z, dorsal +y; aux = spine swim weight (0 head -> 1 tail tip) for salamander S-wave
+function meshAxolotl() {
+  const m = new Mesh(), NZ = LV > 1 ? 32 : 56, M = LV > 1 ? 14 : 22, rings = [];
+
+  // helper: organic elliptical limb loft (avoids rigid cylinder look, flares at root to blend into torso)
+  const addLimb = (pts, radX, radY, seg = LV > 1 ? 6 : 10) => {
+    const N = pts.length, lr = [];
+    for (let j = 0; j < N; j++) {
+      const p = pts[j], p0 = pts[max(j - 1, 0)], p1 = pts[min(j + 1, N - 1)];
+      let tx = p1[0] - p0[0], ty = p1[1] - p0[1], tz = p1[2] - p0[2];
+      const tl = hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      // stable frame: cross with world up
+      let bx = -tz, by = 0, bz = tx;
+      const bl = hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+      const ux = ty * bz - tz * by, uy = tz * bx - tx * bz, uz = tx * by - ty * bx;
+      const rx = radX(j), ry = radY(j), ring = [];
+      for (let k = 0; k < seg; k++) {
+        const a = k / seg * TAU, ca = cos(a), sa = sin(a);
+        ring.push(m.v(p[0] + bx * ca * rx + ux * sa * ry, p[1] + by * ca * rx + uy * sa * ry, p[2] + bz * ca * rx + uz * sa * ry, 0));
+      }
+      lr.push(ring);
+    }
+    for (let j = 0; j < N - 1; j++) for (let k = 0; k < seg; k++) { const k2 = (k + 1) % seg; m.quad(lr[j][k], lr[j + 1][k], lr[j + 1][k2], lr[j][k2]); }
+    // rounded tip cap
+    const last = lr[N - 1], tip = pts[N - 1], prev = pts[N - 2];
+    const tc = m.v(tip[0] + (tip[0] - prev[0]) * 0.25, tip[1] + (tip[1] - prev[1]) * 0.25, tip[2] + (tip[2] - prev[2]) * 0.25, 0);
+    for (let k = 0; k < seg; k++) m.tri(last[k], last[(k + 1) % seg], tc);
+  };
+
+  // --- 1. Main body: broad flattened salamander head -> neck -> costal-grooved torso -> compressed tail
+  for (let i = 0; i <= NZ; i++) {
+    const t = i / NZ, z = mix(1.02, -1.38, t);
+    const nose = pow(sstep(0.0, 0.085, t), 0.75);
+    const tailTip = pow(sstep(1.0, 0.92, t), 0.7);
+    const head = 0.265 * exp(-pow((t - 0.125) / 0.095, 2));
+    const neck = -0.055 * exp(-pow((t - 0.245) / 0.055, 2));
+    const torso = 0.205 * exp(-pow((t - 0.44) / 0.19, 2));
+    // subtle shoulder & hip bulges where limbs emerge
+    const shHip = 0.022 * exp(-pow((t - 0.30) / 0.045, 2)) + 0.020 * exp(-pow((t - 0.56) / 0.045, 2));
+    // subtle vertical costal grooves along the flanks (classic axolotl anatomy)
+    const grooves = 1.0 - 0.028 * sstep(0.28, 0.34, t) * sstep(0.60, 0.52, t) * (0.5 + 0.5 * sin(t * 95.0));
+    const tailW = 0.085 * pow(max(1.0 - sstep(0.46, 1.0, t), 0), 0.9) * sstep(0.32, 0.56, t);
+    const rx = max(0.005, (head + neck + torso + shHip + tailW) * nose * tailTip * grooves) * mix(1.0, 0.34, sstep(0.56, 0.96, t));
+
+    const ryHead = 0.132 * exp(-pow((t - 0.135) / 0.115, 2));
+    const ryTorso = 0.155 * exp(-pow((t - 0.44) / 0.20, 2));
+    const ryTail = 0.095 * pow(max(1.0 - sstep(0.48, 1.0, t), 0), 0.72) * sstep(0.34, 0.56, t);
+    const ry = max(0.005, (ryHead + ryTorso + ryTail) * nose * tailTip);
+
+    // slight downward snout curve & flat-bellied posture
+    const yc = -0.022 * exp(-pow((t - 0.08) / 0.09, 2)) + 0.012 * exp(-pow((t - 0.44) / 0.18, 2));
+    const ring = [];
+    for (let k = 0; k < M; k++) {
+      const a = k / M * TAU, sa = sin(a), ca = cos(a);
+      // flatter underside, gently domed back, wider cheeks at head
+      const bellyFlat = sa < 0 ? 0.70 : 1.04;
+      const cheek = 1.0 + 0.12 * exp(-pow((t - 0.13) / 0.08, 2)) * pow(abs(ca), 2.0) * sstep(0.2, -0.3, sa);
+      // subtle smiling mouth crease near snout
+      const mouth = 1.0 - 0.06 * exp(-pow((t - 0.05) / 0.035, 2)) * exp(-pow((sa + 0.22) / 0.18, 2));
+      ring.push(m.v(rx * ca * cheek * mouth, yc + ry * sa * bellyFlat, z, 0));
+    }
+    rings.push(ring);
+  }
+  for (let i = 0; i < NZ; i++) for (let k = 0; k < M; k++) { const k2 = (k + 1) % M; m.quad(rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k2]); }
+
+  // --- 2. Continuous dorsal-to-caudal translucent ribbon fin (embedded cleanly into spine)
+  const NC = LV > 1 ? 22 : 36, crestU = [], crestL = [];
+  for (let j = 0; j <= NC; j++) {
+    const u = j / NC, z = mix(0.42, -1.46, u);
+    const hTop = 0.185 * pow(max(sin(u * PI), 0), 0.5) * (0.35 + 0.85 * sstep(0.12, 0.62, u));
+    const yBase = 0.075 * (1.0 - u * 0.92); // embedded slightly inside dorsal ridge
+    const wave = 0.012 * sin(u * 14.0);
+    crestU.push([[0, yBase, z], [wave, yBase + hTop, z - 0.025], 0.012 * (1.0 - u * 0.55) + 0.002]);
+  }
+  addFin(m, crestU, 8);
+  for (let j = 0; j <= 16; j++) {
+    const u = j / 16, z = mix(-0.32, -1.46, u);
+    const hBot = 0.145 * pow(max(sin(u * PI), 0), 0.55);
+    const yBase = -0.055 * (1.0 - u * 0.9); // embedded inside ventral tail ridge
+    crestL.push([[0, yBase - hBot, z - 0.02], [0, yBase, z], 0.010 * (1.0 - u * 0.55) + 0.002]);
+  }
+  addFin(m, crestL, 8);
+
+  // --- 3. Attached organic limbs (4-toe forelegs, 5-toe hindlegs), feathery gills & eyes
+  for (const sx of [-1, 1]) {
+    // 6 external feathery gill stalks (3 per side), rooted deep inside cheek/neck
+    for (let g = 0; g < 3; g++) {
+      const ang = -0.22 + g * 0.40, z0 = 0.56 - g * 0.05, y0 = 0.01 + g * 0.036;
+      const len = 0.34 + (g === 1 ? 0.06 : 0), pts = [];
+      for (let k = 0; k <= 6; k++) {
+        const u = k / 6;
+        pts.push([sx * (0.14 + u * len * cos(ang * 0.55)), y0 + u * len * sin(ang) + 0.045 * u * u, z0 - 0.11 * u - 0.07 * u * u]);
+      }
+      addLimb(pts, (k) => 0.026 * pow(1 - k / 6.8, 0.7), (k) => 0.020 * pow(1 - k / 6.8, 0.7), 6);
+      // curved feathery gill fimbriae
+      for (let f = 1; f <= 5; f++) {
+        const p = pts[f], fl = 0.085 * sin((f / 5.5) * PI);
+        m.tube([p, [p[0] + sx * fl * 0.25, p[1] + fl * 0.5, p[2] - fl * 0.45], [p[0] + sx * fl * 0.35, p[1] + fl * 0.85, p[2] - fl * 0.95]], (k) => 0.0075 * (1 - k * 0.42), 4, true);
+        m.tube([p, [p[0] + sx * fl * 0.22, p[1] - fl * 0.4, p[2] - fl * 0.5], [p[0] + sx * fl * 0.30, p[1] - fl * 0.7, p[2] - fl * 1.0]], (k) => 0.0075 * (1 - k * 0.42), 4, true);
+      }
+    }
+
+    // subtle embedded eye domes on upper-front head
+    addLimb([[sx * 0.135, 0.045, 0.82], [sx * 0.162, 0.068, 0.845], [sx * 0.172, 0.078, 0.852]], (k) => [0.036, 0.028, 0.014][k], (k) => [0.030, 0.024, 0.012][k], 8);
+
+    // foreleg (4 toes) and hindleg (5 toes) — rooted deep inside torso at x = sx * 0.08
+    const limbs = [
+      { z: 0.31, toes: 4, sweep: 0.16, reach: 0.34 }, // foreleg
+      { z: -0.30, toes: 5, sweep: 0.22, reach: 0.36 }, // hindleg
+    ];
+    for (const lb of limbs) {
+      const root = [sx * 0.08, -0.025, lb.z];
+      const shld = [sx * 0.17, -0.045, lb.z - lb.sweep * 0.22];
+      const elbw = [sx * 0.26, -0.085, lb.z - lb.sweep * 0.62];
+      const wrst = [sx * 0.32, -0.115, lb.z - lb.sweep * 0.95];
+      const palm = [sx * lb.reach, -0.125, lb.z - lb.sweep * 1.15];
+      // flared root -> tapered upper/lower limb -> slightly flattened palm
+      addLimb([root, shld, elbw, wrst, palm],
+        (k) => [0.072, 0.056, 0.040, 0.032, 0.040][k],
+        (k) => [0.068, 0.050, 0.036, 0.026, 0.020][k],
+        LV > 1 ? 6 : 10
+      );
+      // splayed tapered toes rooted inside palm
+      for (let ti = 0; ti < lb.toes; ti++) {
+        const u = (ti / (lb.toes - 1)) * 2 - 1;
+        const tLen = 0.082 * (1.0 - 0.22 * u * u);
+        const tBase = [palm[0] - sx * 0.012, palm[1], palm[2] + u * 0.018];
+        const tMid = [palm[0] + sx * tLen * 0.55, palm[1] - 0.008, palm[2] + u * 0.048 - tLen * 0.25];
+        const tTip = [palm[0] + sx * tLen, palm[1] - 0.014, palm[2] + u * 0.072 - tLen * 0.52];
+        addLimb([tBase, tMid, tTip], (k) => [0.014, 0.010, 0.004][k], (k) => [0.011, 0.008, 0.003][k], 5);
+      }
+    }
+  }
+
+  // assign smooth salamander S-wave weight to aux (0 at head -> 1 at tail tip)
+  for (let k = 0; k < m.aux.length; k++) m.aux[k] = pow(clamp((0.55 - m.p[k * 3 + 2]) / 2.02, 0, 1), 1.3);
+  return m;
+}
+
 function meshFish() {
   const m = new Mesh();
   const X = [0.5, 0.3, 0.05, -0.22, -0.34], H = [0.01, 0.13, 0.17, 0.09, 0.035], Wd = [0.01, 0.05, 0.065, 0.03, 0.012], rings = [];

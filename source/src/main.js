@@ -121,6 +121,9 @@ const pLeafS = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: 
 const pLeafF = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: optLow ? { ROWS: 3, NEAR_FADE: 20, FAR: 92 } : { ROWS: 3 } });
 const pFish = scenePipe(mAnim, 'vsFish', 'fsFish', [vbSolid, ibAnim]);
 const pManta = scenePipe(mAnim, 'vsManta', 'fsManta', [vbSolid, ibAnim]);
+const pOrca = scenePipe(mAnim, 'vsOrca', 'fsOrca', [vbSolid, ibAnim]);
+const pHammerhead = scenePipe(mAnim, 'vsHammerhead', 'fsHammerhead', [vbSolid, ibAnim]);
+const pAxolotl = scenePipe(mAnim, 'vsAxolotl', 'fsAxolotl', [vbSolid, ibAnim]);
 const pSurf = scenePipe(mSurf, 'vs', 'fs', [], { strip: true }), pBack = scenePipe(mSurf, 'vsB', 'fsB', [], { strip: true });
 const pBub = scenePipe(mSpr, 'vsBub', 'fsBub', [ibBub], { strip: true, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } });
 const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
@@ -128,7 +131,7 @@ const pSnow = scenePipe(mSpr, 'vsSnow', 'fsSnow', [ibSnow], { strip: true, blend
 const pGl = scenePipe(mLeaf, 'vsGl', 'fsGl', [ibBub], { strip: true, blend: ADD, constants: { ROWS: 7 } });
 const pSolidSh = shadowPipe(mSolid, 'vs', [vbSolid, ibSolid]), pTerrSh = shadowPipe(mSolid, 'vs', [vbSolid, ibSolid], { cull: 'front' });
 const pLeafSh = shadowPipe(mLeaf, 'vs', [ibLeaf], { strip: true, constants: { ROWS: 3 } });
-const deskPipes = { terrain: pTerrain, solidCull: pSolidCull, solid: pSolid, leaf: pLeaf, leaf5: pLeaf5, leafF: pLeafF, leafS: pLeafS, manta: pManta, fish: pFish, surf: pSurf, back: pBack, bub: pBub, gl: pGl, snow: pSnow };
+const deskPipes = { terrain: pTerrain, solidCull: pSolidCull, solid: pSolid, leaf: pLeaf, leaf5: pLeaf5, leafF: pLeafF, leafS: pLeafS, manta: pManta, orca: pOrca, hammerhead: pHammerhead, axolotl: pAxolotl, fish: pFish, surf: pSurf, back: pBack, bub: pBub, gl: pGl, snow: pSnow };
 
 const mWater = mod(W_WATER);
 const pWater = device.createRenderPipeline({ layout: 'auto', vertex: { module: mWater, entryPoint: 'vs' }, fragment: { module: mWater, entryPoint: 'fs', targets: [{ format: HDR }] } });
@@ -295,14 +298,15 @@ D = Wd.gy = T.smp = null; // with gy goes the generator's working memory (about 
 
 await say('Building set piecesâ€¦', 0.94, 1200);
 // mesh ids: 0-3 boulders, 4-6 sponges, 7-8 coral, 9 tube sponge, 10 unused, 11 ship, 12 manta, 13 fish,
-// 14-20 rock chunks + pebbles, 21-22 coral LOD, 23-25 far LOD of the large rock chunks
+// 14-20 rock chunks + pebbles, 21-22 coral LOD, 23-25 far LOD of the large rock chunks, 26 orca, 27 hammerhead, 28 axolotl
 const meshes = [meshChunk(1, 3), meshChunk(7, 3), meshChunk(13, 3), meshChunk(22, 3),
   meshLathe([[0, 0, 0.5], [0.34, 0, 0.6], [0.5, 0.2, 0.85], [0.6, 0.6, 1], [0.55, 0.95, 1], [0.47, 1.08, 1], [0.38, 1.1, 0.9], [0.3, 1.0, 0.45], [0.26, 0.6, 0.15], [0, 0.35, 0.05]], 18, 0.3, 9),
   meshLathe([[0, 0, 0.5], [0.2, 0, 0.6], [0.26, 0.5, 0.85], [0.4, 1.25, 1], [0.4, 1.42, 1], [0.33, 1.48, 0.9], [0.26, 1.38, 0.4], [0.18, 0.8, 0.12], [0, 0.5, 0.05]], 16, 0.35, 8),
   meshLathe([[0, 0, 0.5], [0.5, 0, 0.7], [0.72, 0.18, 1], [0.74, 0.38, 1], [0.62, 0.5, 0.9], [0.48, 0.42, 0.45], [0.4, 0.2, 0.15], [0, 0.14, 0.06]], 18, 0.25, 10),
   meshCoral(0), meshCoral(1), meshTubes()].map((m) => m.build());
 meshes.push({ vb: new ArrayBuffer(0), ib: new Uint32Array(0), nv: 0 }, meshShip().build(), meshManta().build(), meshFish().build(),
-  meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build());
+  meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build(),
+  meshOrca().build(), meshHammerhead().build(), meshAxolotl().build());
 let nV = 0, nI = 0;
 for (const m of meshes) { m.v0 = nV; m.i0 = nI; nV += m.nv; nI += m.ib.length; }
 const allV = new Uint8Array(nV * 16), allI = new Uint32Array(nI);
@@ -314,10 +318,10 @@ const solidData = new Float32Array((nSolid + 1) * 12); solidData.set(Wd.solids.d
 const ibSolids = buf(solidData, BU.VERTEX);
 const ibChunk = Wd.chunks.map((c) => buf(c.data, BU.VERTEX)), ibProp = Wd.props.map((c) => buf(c.data, BU.VERTEX));
 const ibBig = buf(new Uint8Array(Wd.big.buf), BU.VERTEX), ibBigF = buf(new Uint8Array(Wd.bigF.buf), BU.VERTEX), ibSmall = buf(new Uint8Array(Wd.small.buf), BU.VERTEX);
-const ibFish = buf(Wd.fish, BU.VERTEX), ibManta = buf(Wd.mantas, BU.VERTEX), ibBubbles = buf(Wd.bubbles, BU.VERTEX), ibSnowB = buf(Wd.snow, BU.VERTEX);
+const ibFish = buf(Wd.fish, BU.VERTEX), ibManta = buf(Wd.mantas, BU.VERTEX), ibOrca = buf(Wd.orcas, BU.VERTEX), ibHammer = buf(Wd.hammerheads, BU.VERTEX), ibAxo = buf(Wd.axolotls, BU.VERTEX), ibBubbles = buf(Wd.bubbles, BU.VERTEX), ibSnowB = buf(Wd.snow, BU.VERTEX);
 const ibGl = buf(Wd.glints, BU.VERTEX), nGl = Wd.glints.length / 8;
-const nFish = Wd.fish.length / 8, nManta = Wd.mantas.length / 8, nBub = Wd.bubbles.length / 8, nSnow = Wd.snow.length / 4;
-const MANTA = meshes[12], FISH = meshes[13];
+const nFish = Wd.fish.length / 8, nManta = Wd.mantas.length / 8, nOrca = Wd.orcas.length / 8, nHammer = Wd.hammerheads.length / 8, nAxo = Wd.axolotls.length / 8, nBub = Wd.bubbles.length / 8, nSnow = Wd.snow.length / 4;
+const MANTA = meshes[12], FISH = meshes[13], ORCA = meshes[26], HAMMER = meshes[27], AXO = meshes[28];
 Q.writeTexture({ texture: tVol }, Wd.volD, { bytesPerRow: NX, rowsPerImage: NY / 2 }, [NX / 2, NY / 2, NZ / 2]);
 Q.writeTexture({ texture: tMap }, Wd.gm, { bytesPerRow: 2048 }, [512, 512]);
 
@@ -520,6 +524,9 @@ function drawScene(r, P, opt) {
       if (lod) drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[18 + i], 0, 7, 52);
     }
     r.setPipeline(P.manta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
+    r.setPipeline(P.orca); r.setVertexBuffer(1, ibOrca); r.drawIndexed(ORCA.ib.length, nOrca, ORCA.i0, ORCA.v0, 0);
+    r.setPipeline(P.hammerhead); r.setVertexBuffer(1, ibHammer); r.drawIndexed(HAMMER.ib.length, nHammer, HAMMER.i0, HAMMER.v0, 0);
+    r.setPipeline(P.axolotl); r.setVertexBuffer(1, ibAxo); r.drawIndexed(AXO.ib.length, nAxo, AXO.i0, AXO.v0, 0);
     r.setPipeline(P.fish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
     r.setPipeline(P.leaf5); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 0, 22);
     r.setPipeline(P.leafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 13, 92);
@@ -545,6 +552,9 @@ function drawScene(r, P, opt) {
       if (lod) drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[18 + i], 0, 6, 110);
     }
     r.setPipeline(P.manta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
+    r.setPipeline(P.orca); r.setVertexBuffer(1, ibOrca); r.drawIndexed(ORCA.ib.length, nOrca, ORCA.i0, ORCA.v0, 0);
+    r.setPipeline(P.hammerhead); r.setVertexBuffer(1, ibHammer); r.drawIndexed(HAMMER.ib.length, nHammer, HAMMER.i0, HAMMER.v0, 0);
+    r.setPipeline(P.axolotl); r.setVertexBuffer(1, ibAxo); r.drawIndexed(AXO.ib.length, nAxo, AXO.i0, AXO.v0, 0);
     r.setPipeline(P.fish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
     // kelp and plants: 9-row blades up close, 5 rows mid-range, a decimated set far away
     r.setPipeline(P.leaf); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 18, 0, 24);
@@ -844,6 +854,9 @@ function initXRPipes(dfmt) {
     leafS: xp(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3, FAR: 36 } }),
     fish: xp(mAnim, 'vsFish', 'fsFish', [vbSolid, ibAnim]),
     manta: xp(mAnim, 'vsManta', 'fsManta', [vbSolid, ibAnim]),
+    orca: xp(mAnim, 'vsOrca', 'fsOrca', [vbSolid, ibAnim]),
+    hammerhead: xp(mAnim, 'vsHammerhead', 'fsHammerhead', [vbSolid, ibAnim]),
+    axolotl: xp(mAnim, 'vsAxolotl', 'fsAxolotl', [vbSolid, ibAnim]),
     surf: xp(mSurf, 'vs', 'fs', [], { strip: true }),
     back: xp(mSurf, 'vsB', 'fsB', [], { strip: true }),
     bub: xp(mSpr, 'vsBub', 'fsBub', [ibBub], { strip: true, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }),
