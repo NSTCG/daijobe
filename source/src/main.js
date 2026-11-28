@@ -20,8 +20,13 @@ if (!navigator.gpu) fail('This scene needs WebGPU. Try a current Chrome or Edge.
 const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance', xrCompatible: true }) || await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
 if (!adapter) fail('No WebGPU adapter found.');
 $('w').hidden = !!navigator.userAgentData; // only Chromium-based browsers have it
-const hasTS = adapter.features.has('timestamp-query');
-const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
+let noReadback = false;
+try { noReadback = localStorage.abyssalNoReadback === '1'; } catch {}
+const hasTS = !noReadback && adapter.features.has('timestamp-query');
+const has11 = (isQuest || LV > 1) && adapter.features.has('rg11b10ufloat-renderable');
+const hasF16 = adapter.features.has('shader-f16');
+const reqF = []; if (hasTS) reqF.push('timestamp-query'); if (has11) reqF.push('rg11b10ufloat-renderable'); if (hasF16) reqF.push('shader-f16');
+const device = await adapter.requestDevice({ requiredFeatures: reqF });
 device.addEventListener('uncapturederror', (e) => console.error('GPU: ' + e.error.message));
 // out of memory or a GPU timeout: reload a level lower, or on Low say what happened
 device.lost.then((l) => {
@@ -30,15 +35,21 @@ device.lost.then((l) => {
   dead = body.className = 'l e'; $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
 });
 const ctx = canvas.getContext('webgpu'), FMT = navigator.gpu.getPreferredCanvasFormat();
-const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
+const Q = device.queue, HDR = has11 ? 'rg11b10ufloat' : 'rgba16float', DEPTH = 'depth32float';
 const TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
 
-const mod = (code) => device.createShaderModule({ code });
-const buf = (data, usage) => { const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | BU.COPY_DST }); Q.writeBuffer(b, 0, data.buffer || data, data.byteOffset || 0, data.byteLength); return b; };
+const F16H = hasF16 ? 'enable f16;alias h1=f16;alias h2=vec2<f16>;alias h3=vec3<f16>;alias h4=vec4<f16>;' : 'alias h1=f32;alias h2=vec2f;alias h3=vec3f;alias h4=vec4f;';
+const mod = (code) => device.createShaderModule({ code: code.replace('__F16__', F16H) });
+const buf = (data, usage) => {
+  const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage, mappedAtCreation: true });
+  new Uint8Array(b.getMappedRange()).set(new Uint8Array(data.buffer || data, data.byteOffset || 0, data.byteLength));
+  b.unmap();
+  return b;
+};
 const tex = (w, h, format, usage, o = {}) => device.createTexture({ size: [w, h, o.d || 1], format, usage, mipLevelCount: o.mips || 1, sampleCount: o.samples || 1, dimension: o.d ? '3d' : '2d' });
 
 // ---------------------------------------------------------------- static resources
-const sRep = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: LV > 1 ? 1 : 8 });
+const sRep = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: LV > 1 ? 4 : 8 });
 const sClamp = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
 const sCmp = device.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' });
 const tShadow = tex(SHADOW, SHADOW, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
@@ -48,8 +59,8 @@ const tDetail = tex(1024, 1024, 'rgba8unorm', TU.RENDER_ATTACHMENT | TU.TEXTURE_
 const tVol = tex(NX / 2, NY / 2, 'rg8unorm', TU.TEXTURE_BINDING | TU.COPY_DST, { d: NZ / 2 });
 const tMap = tex(512, 512, 'rgba8unorm', TU.TEXTURE_BINDING | TU.COPY_DST);
 
-const UB = new Float32Array(84), UBS = new Float32Array(84);
-const ubo = device.createBuffer({ size: 336, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: 336, usage: BU.UNIFORM | BU.COPY_DST });
+const UB = new Float32Array(88), UBS = new Float32Array(88);
+const ubo = device.createBuffer({ size: 352, usage: BU.UNIFORM | BU.COPY_DST }), ubo1 = device.createBuffer({ size: 352, usage: BU.UNIFORM | BU.COPY_DST }), uboS = device.createBuffer({ size: 352, usage: BU.UNIFORM | BU.COPY_DST });
 const WT = new Float32Array(4), uboW = device.createBuffer({ size: 16, usage: BU.UNIFORM | BU.COPY_DST });
 // f[60..79] of the scene uniform: per-scene colour grade / lights, filled by story.js (GRADE).
 // wcol rgba, scol rgba, atmo x(fog) y(tint) z(ambient) w(absorption), pL0 xyzw, pL1 xyzw
@@ -67,7 +78,7 @@ const mkBG0 = (u, sh) => device.createBindGroup({ layout: bgl0, entries: [
   { binding: 0, resource: { buffer: u } }, { binding: 1, resource: sRep }, { binding: 2, resource: sClamp }, { binding: 3, resource: sCmp },
   { binding: 4, resource: sh.createView() }, { binding: 5, resource: tWater.createView() }, { binding: 6, resource: tDetail.createView() },
   { binding: 7, resource: tVol.createView() }, { binding: 8, resource: tMap.createView() }] });
-const bg0 = mkBG0(ubo, tShadow), bg0s = mkBG0(uboS, tDummy);
+const bg0 = mkBG0(ubo, tShadow), bg0_1 = mkBG0(ubo1, tShadow), bg0s = mkBG0(uboS, tDummy);
 const pl0 = device.createPipelineLayout({ bindGroupLayouts: [bgl0] });
 
 const bglBlit = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: SS.FRAGMENT, texture: {} }, { binding: 1, visibility: SS.FRAGMENT, sampler: {} }] });
@@ -88,11 +99,12 @@ const ibAnim = { arrayStride: 32, stepMode: 'instance', attributes: [VA(2, 0, 'f
 const ibBub = { arrayStride: 32, stepMode: 'instance', attributes: [VA(0, 0, 'float32x4'), VA(1, 16, 'float32x4')] };
 const ibSnow = { arrayStride: 16, stepMode: 'instance', attributes: [VA(0, 0, 'float32x4')] };
 
+const optLow = LV > 1, sceneFmt = optLow ? FMT : HDR;
 const scenePipe = (m, vsE, fsE, buffers, o = {}) => device.createRenderPipeline({ layout: pl0,
   vertex: { module: m, entryPoint: vsE, buffers, constants: o.constants },
-  fragment: { module: m, entryPoint: fsE, targets: [{ format: HDR, blend: o.blend }] },
+  fragment: { module: m, entryPoint: fsE, targets: [{ format: o.fmt || sceneFmt, blend: o.blend }] },
   primitive: { topology: o.strip ? 'triangle-strip' : 'triangle-list', cullMode: o.cull || 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: !o.blend, depthCompare: 'greater' }, multisample: { count: AA } });
+  depthStencil: { format: o.dfmt || DEPTH, depthWriteEnabled: !o.blend, depthCompare: 'greater' }, multisample: { count: o.aa || AA } });
 const shadowPipe = (m, vsE, buffers, o = {}) => device.createRenderPipeline({ layout: pl0,
   vertex: { module: m, entryPoint: vsE, buffers, constants: o.constants },
   primitive: { topology: o.strip ? 'triangle-strip' : 'triangle-list', cullMode: o.cull || 'none' },
@@ -102,10 +114,11 @@ await say('Compiling shadersâ€¦', 0.05, 300);
 const mSolid = mod(W_SOLID), mLeaf = mod(W_LEAF), mAnim = mod(W_ANIM), mSurf = mod(W_SURF), mSpr = mod(W_SPR);
 const pTerrain = scenePipe(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' });
 const pSolid = scenePipe(mSolid, 'vs', 'fs', [vbSolid, ibSolid]);
-const pLeaf = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 9 } });
-const pLeaf5 = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 5 } });
-const pLeafS = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3, FAR: 70 } });
-const pLeafF = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3 } });
+const pSolidCull = scenePipe(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' });
+const pLeaf = optLow ? null : scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 9 } });
+const pLeaf5 = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: optLow ? { ROWS: 5, FAR: 22 } : { ROWS: 5 } });
+const pLeafS = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3, FAR: optLow ? 36 : 70 } });
+const pLeafF = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: optLow ? { ROWS: 3, NEAR_FADE: 20, FAR: 92 } : { ROWS: 3 } });
 const pFish = scenePipe(mAnim, 'vsFish', 'fsFish', [vbSolid, ibAnim]);
 const pManta = scenePipe(mAnim, 'vsManta', 'fsManta', [vbSolid, ibAnim]);
 const pSurf = scenePipe(mSurf, 'vs', 'fs', [], { strip: true }), pBack = scenePipe(mSurf, 'vsB', 'fsB', [], { strip: true });
@@ -115,6 +128,7 @@ const pSnow = scenePipe(mSpr, 'vsSnow', 'fsSnow', [ibSnow], { strip: true, blend
 const pGl = scenePipe(mLeaf, 'vsGl', 'fsGl', [ibBub], { strip: true, blend: ADD, constants: { ROWS: 7 } });
 const pSolidSh = shadowPipe(mSolid, 'vs', [vbSolid, ibSolid]), pTerrSh = shadowPipe(mSolid, 'vs', [vbSolid, ibSolid], { cull: 'front' });
 const pLeafSh = shadowPipe(mLeaf, 'vs', [ibLeaf], { strip: true, constants: { ROWS: 3 } });
+const deskPipes = { terrain: pTerrain, solidCull: pSolidCull, solid: pSolid, leaf: pLeaf, leaf5: pLeaf5, leafF: pLeafF, leafS: pLeafS, manta: pManta, fish: pFish, surf: pSurf, back: pBack, bub: pBub, gl: pGl, snow: pSnow };
 
 const mWater = mod(W_WATER);
 const pWater = device.createRenderPipeline({ layout: 'auto', vertex: { module: mWater, entryPoint: 'vs' }, fragment: { module: mWater, entryPoint: 'fs', targets: [{ format: HDR }] } });
@@ -123,10 +137,12 @@ const waterViews = [0, 1, 2, 3, 4].map((m) => tWater.createView({ baseMipLevel: 
 const waterBG = waterViews.map((v) => blitBG(v));
 const waterPass = waterViews.map((v) => ({ colorAttachments: [colorAtt(v, true)] }));
 
-const mRays = mod(W_RAYS), mPost = mod(W_POST), mRB = mod(W_RBLUR);
+const mRays = mod(W_RAYS), mPost = mod(W_POST), mRB = mod(W_RBLUR), mRayAdd = mod(W_RAYADD);
 const pRB = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRB, entryPoint: 'vs' }, fragment: { module: mRB, entryPoint: 'fs', targets: [{ format: HDR }] } });
 const pRays = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRays, entryPoint: 'vs' }, fragment: { module: mRays, entryPoint: 'fs', targets: [{ format: HDR }] } });
+const pRaysXR = AA > 1 ? device.createRenderPipeline({ layout: 'auto', vertex: { module: mod(W_RAYS.replace('_multisampled', '')), entryPoint: 'vs' }, fragment: { module: mod(W_RAYS.replace('_multisampled', '')), entryPoint: 'fs', targets: [{ format: HDR }] } }) : pRays;
 const pPost = device.createRenderPipeline({ layout: 'auto', vertex: { module: mPost, entryPoint: 'vs' }, fragment: { module: mPost, entryPoint: 'fs', targets: [{ format: FMT }] } });
+const pRayAdd = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRayAdd, entryPoint: 'vs' }, fragment: { module: mRayAdd, entryPoint: 'fs', targets: [{ format: FMT, blend: ADD }] } });
 
 // ---------------------------------------------------------------- sun + shadow matrix
 const SUN = (() => { const v = [0.27, 1, -0.24], l = hypot(...v); return v.map((c) => c / l); })();
@@ -278,14 +294,14 @@ for (const p of POSES) p[1] += Wd.gy(p[0], p[2]);
 D = Wd.gy = T.smp = null; // with gy goes the generator's working memory (about 200 MB)
 
 await say('Building set piecesâ€¦', 0.94, 1200);
-// mesh ids: 0-3 boulders, 4-6 sponges, 7-8 coral, 9 tube sponge, 10 whale fluke, 11 ship, 12 manta, 13 fish,
+// mesh ids: 0-3 boulders, 4-6 sponges, 7-8 coral, 9 tube sponge, 10 unused, 11 ship, 12 manta, 13 fish,
 // 14-20 rock chunks + pebbles, 21-22 coral LOD, 23-25 far LOD of the large rock chunks
 const meshes = [meshChunk(1, 3), meshChunk(7, 3), meshChunk(13, 3), meshChunk(22, 3),
   meshLathe([[0, 0, 0.5], [0.34, 0, 0.6], [0.5, 0.2, 0.85], [0.6, 0.6, 1], [0.55, 0.95, 1], [0.47, 1.08, 1], [0.38, 1.1, 0.9], [0.3, 1.0, 0.45], [0.26, 0.6, 0.15], [0, 0.35, 0.05]], 18, 0.3, 9),
   meshLathe([[0, 0, 0.5], [0.2, 0, 0.6], [0.26, 0.5, 0.85], [0.4, 1.25, 1], [0.4, 1.42, 1], [0.33, 1.48, 0.9], [0.26, 1.38, 0.4], [0.18, 0.8, 0.12], [0, 0.5, 0.05]], 16, 0.35, 8),
   meshLathe([[0, 0, 0.5], [0.5, 0, 0.7], [0.72, 0.18, 1], [0.74, 0.38, 1], [0.62, 0.5, 0.9], [0.48, 0.42, 0.45], [0.4, 0.2, 0.15], [0, 0.14, 0.06]], 18, 0.25, 10),
   meshCoral(0), meshCoral(1), meshTubes()].map((m) => m.build());
-meshes.push(meshFluke(), meshShip().build(), meshManta().build(), meshFish().build(),
+meshes.push({ vb: new ArrayBuffer(0), ib: new Uint32Array(0), nv: 0 }, meshShip().build(), meshManta().build(), meshFish().build(),
   meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build());
 let nV = 0, nI = 0;
 for (const m of meshes) { m.v0 = nV; m.i0 = nI; nV += m.nv; nI += m.ib.length; }
@@ -337,43 +353,76 @@ Wd.glints = Wd.volD = Wd.gm = T.vb = T.ib = T.wp = T.wn = 0;
 // The scene is drawn at `pix` pixels and scaled up to the window. frame() tunes it and the draw distance scale `det`
 // for 60 fps; both start where the last visit left them.
 const PIXMAX = 2560 * 1440, PIXMIN = mob ? 25e4 : 5e5, DETMIN = 0.4;
-let W = 0, H = 0, DW = 0, DH = 0, pix = +SV[1] || (LV > 1 ? 41e4 : mob ? 1280 * 720 : PIXMAX), det = +SV[2] || 1, dynN = 0, dynT = 0, dynG = 0, dynGN = 0, dynBad = 0, dynOk = 0, dynWait = 3;
-let passScene, passRays, passBlur, bgBlur, passPost, bgRays, bgPost, bloomPass = [], bloomBG = [], targets = [];
+let W = 0, H = 0, DW = 0, DH = 0, pix = optLow ? 0 : (+SV[1] || (mob ? 1280 * 720 : PIXMAX)), det = optLow ? min(0.85, max(0.45, +SV[2] || 0.65)) : (+SV[2] || 1), dynN = 0, dynT = 0, dynG = 0, dynGN = 0, dynBad = 0, dynOk = 0, dynWait = 3;
+let passScene, passRays, passBlur, bgBlur, passPost = null, passRayAdd = null, bgRays, bgRays1, bgPost, bgPost1, bgRayAdd0 = null, bgRayAdd1 = null, bloomPass = [], bloomBG = [], targets = [];
 let xrSession = null, xrGpuBinding = null, xrProjLayer = null, xrRefSpace = null;
 const NB = 6;
 function resizeTo(w, h) {
   if (w === W && h === H) return;
-  dynN = dynG = dynGN = 0; dynT = -300; // let the new size settle before measuring again
+  dynN = dynG = dynGN = 0; dynT = optLow ? 0 : -300; // let the new size settle before measuring again
   W = w; H = h;
   if (!xrSession) { canvas.width = W; canvas.height = H; ctx.configure({ device, format: FMT, alphaMode: 'opaque' }); }
   for (const t of targets) t.destroy();
-  const tMS = tex(AA > 1 ? W : 1, H, HDR, TU.RENDER_ATTACHMENT, { samples: AA }), tDp = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, { samples: AA });
-  const tRes = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING), tRay = tex(W / 2, H / 2, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING), tRay2 = tex(W / 2, H / 2, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-  targets = [tMS, tDp, tRes, tRay, tRay2];
-  const bl = [];
-  for (let i = 0; i < NB; i++) { const t = tex(max(1, W >> (i + 1)), max(1, H >> (i + 1)), HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING); bl.push(t); targets.push(t); }
-  const vDp = tDp.createView(), vRes = tRes.createView(), vRay = tRay.createView(), vRay2 = tRay2.createView(), vBl = bl.map((t) => t.createView());
-  // without anti-aliasing (Low) the scene goes straight into the resolve target, and tMS is one unused column
-  passScene = { colorAttachments: [{ view: AA > 1 ? tMS.createView() : vRes, resolveTarget: AA > 1 ? vRes : undefined, loadOp: 'clear', storeOp: AA > 1 ? 'discard' : 'store', clearValue: [0, 0, 0, 1] }],
-    depthStencilAttachment: { view: vDp, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } };
-  passRays = { colorAttachments: [colorAtt(vRay, true)] };
-  passBlur = { colorAttachments: [colorAtt(vRay2, true)] };
-  bgBlur = device.createBindGroup({ layout: pRB.getBindGroupLayout(0), entries: [{ binding: 0, resource: vRay }] });
-  passPost = { colorAttachments: [{ view: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] };
-  bgRays = device.createBindGroup({ layout: pRays.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
-    { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: vDp }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }] });
-  bgPost = device.createBindGroup({ layout: pPost.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sClamp }, { binding: 2, resource: vRes },
-    { binding: 3, resource: vRay2 }, { binding: 4, resource: vBl[0] }, { binding: 5, resource: vDp }] });
-  bloomPass = []; bloomBG = [];
-  // down: res -> b0 -> ... -> b5 ; up: b5 -> b4 (additive) ... -> b0
-  for (let i = 0; i < NB; i++) { bloomPass.push({ colorAttachments: [colorAtt(vBl[i], true)] }); bloomBG.push(blitBG(i ? vBl[i - 1] : vRes)); }
-  for (let i = NB - 1; i > 0; i--) { bloomPass.push({ colorAttachments: [colorAtt(vBl[i - 1], false)] }); bloomBG.push(blitBG(vBl[i])); }
+  targets = [];
+  const rayDiv = optLow || xrSession ? 4 : 2;
+  const rw = max(2, (W / rayDiv) | 0), rh = max(2, (H / rayDiv) | 0);
+  if (optLow) {
+    const tDp = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT | (noReadback ? 0 : TU.TEXTURE_BINDING));
+    targets.push(tDp);
+    const vDp = tDp.createView();
+    passScene = { colorAttachments: [{ view: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+      depthStencilAttachment: { view: vDp, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: noReadback ? 'discard' : 'store' } };
+    passPost = bgPost = bgPost1 = null; bloomPass = []; bloomBG = [];
+    if (!noReadback) {
+      const tRay = tex(rw, rh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING), tRay2 = tex(rw, rh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+      targets.push(tRay, tRay2);
+      const vRay = tRay.createView(), vRay2 = tRay2.createView();
+      passRays = { colorAttachments: [colorAtt(vRay, true)] };
+      passBlur = { colorAttachments: [colorAtt(vRay2, true)] };
+      bgBlur = device.createBindGroup({ layout: pRB.getBindGroupLayout(0), entries: [{ binding: 0, resource: vRay }] });
+      bgRays = device.createBindGroup({ layout: pRays.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
+        { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: vDp }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }] });
+      passRayAdd = { colorAttachments: [{ view: null, loadOp: 'load', storeOp: 'store' }] };
+      bgRayAdd0 = device.createBindGroup({ layout: pRayAdd.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sClamp }, { binding: 2, resource: vRay2 }] });
+    } else {
+      passRayAdd = bgRayAdd0 = null;
+    }
+  } else {
+    const tMS = tex(AA > 1 ? W : 1, H, HDR, TU.RENDER_ATTACHMENT, { samples: AA }), tDp = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, { samples: AA });
+    const tRes = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING), tRay = tex(rw, rh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING), tRay2 = tex(rw, rh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+    targets = [tMS, tDp, tRes, tRay, tRay2];
+    const bl = [];
+    for (let i = 0; i < NB; i++) { const t = tex(max(1, W >> (i + 1)), max(1, H >> (i + 1)), HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING); bl.push(t); targets.push(t); }
+    const vDp = tDp.createView(), vRes = tRes.createView(), vRay = tRay.createView(), vRay2 = tRay2.createView(), vBl = bl.map((t) => t.createView());
+    // without anti-aliasing (Low) the scene goes straight into the resolve target, and tMS is one unused column
+    passScene = { colorAttachments: [{ view: AA > 1 ? tMS.createView() : vRes, resolveTarget: AA > 1 ? vRes : undefined, loadOp: 'clear', storeOp: AA > 1 ? 'discard' : 'store', clearValue: [0, 0, 0, 1] }],
+      depthStencilAttachment: { view: vDp, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: noReadback ? 'discard' : 'store' } };
+    passRays = { colorAttachments: [colorAtt(vRay, true)] };
+    passBlur = { colorAttachments: [colorAtt(vRay2, true)] };
+    bgBlur = device.createBindGroup({ layout: pRB.getBindGroupLayout(0), entries: [{ binding: 0, resource: vRay }] });
+    passPost = { colorAttachments: [{ view: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] };
+    passRayAdd = bgRayAdd0 = null;
+    bgRays = device.createBindGroup({ layout: pRays.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
+      { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: vDp }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }] });
+    bgRays1 = device.createBindGroup({ layout: pRays.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo1 } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
+      { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: vDp }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }] });
+    bgPost = device.createBindGroup({ layout: pPost.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sClamp }, { binding: 2, resource: vRes },
+      { binding: 3, resource: vRay2 }, { binding: 4, resource: vBl[0] }, { binding: 5, resource: vDp }] });
+    bgPost1 = device.createBindGroup({ layout: pPost.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo1 } }, { binding: 1, resource: sClamp }, { binding: 2, resource: vRes },
+      { binding: 3, resource: vRay2 }, { binding: 4, resource: vBl[0] }, { binding: 5, resource: vDp }] });
+    bloomPass = []; bloomBG = [];
+    // down: res -> b0 -> ... -> b5 ; up: b5 -> b4 (additive) ... -> b0
+    for (let i = 0; i < NB; i++) { bloomPass.push({ colorAttachments: [colorAtt(vBl[i], true)] }); bloomBG.push(blitBG(i ? vBl[i - 1] : vRes)); }
+    for (let i = NB - 1; i > 0; i--) { bloomPass.push({ colorAttachments: [colorAtt(vBl[i - 1], false)] }); bloomBG.push(blitBG(vBl[i])); }
+  }
   UB[52] = W; UB[53] = H; UB[54] = 1 / W; UB[55] = 1 / H;
 }
 function resize() {
   if (xrSession) return;
   DW = max(2, round(canvas.clientWidth * devicePixelRatio)); DH = max(2, round(canvas.clientHeight * devicePixelRatio));
-  const s = min(1, sqrt(pix / (DW * DH)));
+  const top = min(PIXMAX, optLow ? round(DW * 0.75) * round(DH * 0.75) : DW * DH);
+  if (!pix) pix = top;
+  const s = min(optLow ? 0.75 : 1, sqrt(pix / (DW * DH)));
   resizeTo(max(2, round(DW * s) & ~1), max(2, round(DH * s) & ~1));
 }
 resize();
@@ -420,8 +469,8 @@ function drawCells(r, start, lo, hi, mar, indexed, verts, minD, maxD) {
       if (x < CELLS) {
         const l = lo[c], h = hi[c];
         if (l <= h) {
-          const px = OX + (x + 0.5) * CELLW - cx, py = (l + h) * 0.5 - cy, ey = (h - l) * 0.5 + mar, hx = max(abs(px) - hw, 0), h2 = hx * hx + hz * hz;
-          if (h2 < max2 && h2 >= min2) {
+          const px = OX + (x + 0.5) * CELLW - cx, py = (l + h) * 0.5 - cy, ey = (h - l) * 0.5 + mar, ax = abs(px), az = abs(pz), hx = max(ax - hw, 0), h2 = hx * hx + hz * hz, fx2 = (ax + hw) * (ax + hw) + (az + hw) * (az + hw);
+          if (h2 < max2 && fx2 >= min2) {
             const lim = px * fx + py * fy + pz * fz + ex * abs(fx) + ey * abs(fy) + ex * abs(fz);
             if (lim >= 0 && abs(px * rx + pz * rz) - ex * (abs(rx) + abs(rz)) <= lim * tx) v = abs(px * ux + py * uy + pz * uz) - ex * (abs(ux) + abs(uz)) - ey * abs(uy) <= lim * ty;
           }
@@ -432,6 +481,82 @@ function drawCells(r, start, lo, hi, mar, indexed, verts, minD, maxD) {
         if (n > 0) { if (indexed === 1) r.drawIndexed(n * 6, 1, a * 6, 0, nSolid); else if (indexed) r.drawIndexed(indexed.ib.length, n, indexed.i0, indexed.v0, a); else r.draw(verts, n, 0, a); }
         run = -1;
       }
+    }
+  }
+}
+let waterBaked = false, noGlow = false, xrFrameIdx = 0, xrTargetFps = 72;
+try { noGlow = localStorage.abyssalNoGlow === '1'; } catch {}
+const solidVis = (idx, rad) => {
+  const g = Wd.solids.ranges[idx]; if (!g[1]) return false;
+  const o = g[0] * 12, px = solidData[o] - F[CX], py = solidData[o + 1] - F[CY], pz = solidData[o + 2] - F[CZ];
+  const lim = px * F[FX] + py * F[FY] + pz * F[FZ] + rad;
+  if (lim < 0) return false;
+  if (abs(px * F[RX] + pz * F[RZ]) - rad > lim * cullTX) return false;
+  return abs(px * F[UX] + py * F[UY] + pz * F[UZ]) - rad <= lim * cullTY;
+};
+function drawScene(r, P, opt) {
+  r.setPipeline(P.terrain); r.setVertexBuffer(0, vbTerrain); r.setVertexBuffer(1, ibSolids); r.setIndexBuffer(ibTerrain, 'uint32');
+  drawCells(r, T.start, T.lo, T.hi, 1.5, 1, 0, 0, opt ? 112 : 240);
+  if (opt) {
+    r.setPipeline(P.solidCull); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
+    for (let i = 0; i < NCHUNK; i++) {
+      const c = Wd.chunks[i], big = i > 2 && i < 6; r.setVertexBuffer(1, ibChunk[i]);
+      drawCells(r, c.start, c.lo, c.hi, 3, meshes[14 + i], 0, 0, i > 5 ? 16 : big ? 28 : 52);
+      if (big) drawCells(r, c.start, c.lo, c.hi, 3, meshes[20 + i], 0, 28, 82);
+    }
+    for (let i = 0; i < 4; i++) { const g = Wd.solids.ranges[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]); }
+    for (let i = 0; i < 3; i++) {
+      r.setVertexBuffer(1, ibProp[i]);
+      drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[4 + i], 0, 0, 52);
+    }
+    r.setPipeline(P.solid);
+    for (let i = 4; i < 12; i++) {
+      if (i === 11 && !solidVis(11, 24)) continue;
+      const g = Wd.solids.ranges[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]);
+    }
+    for (let i = 3; i < 6; i++) {
+      const lod = i === 3 || i === 4; r.setVertexBuffer(1, ibProp[i]);
+      drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[4 + i], 0, 0, lod ? 7 : 52);
+      if (lod) drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[18 + i], 0, 7, 52);
+    }
+    r.setPipeline(P.manta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
+    r.setPipeline(P.fish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
+    r.setPipeline(P.leaf5); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 0, 22);
+    r.setPipeline(P.leafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 13, 92);
+    r.setPipeline(P.leafS); r.setVertexBuffer(0, ibSmall); drawCells(r, Wd.small.start, Wd.small.lo, Wd.small.hi, 1.5, false, 6, 0, 36);
+    r.setPipeline(P.surf); r.draw(4);
+    r.setPipeline(P.back); r.draw(4);
+    r.setPipeline(P.bub); r.setVertexBuffer(0, ibBubbles); r.draw(4, nBub >> 2);
+    if (!noGlow) {
+      r.setPipeline(P.gl); r.setVertexBuffer(0, ibGl); r.draw(4, nGl >> 2);
+      r.setPipeline(P.snow); r.setVertexBuffer(0, ibSnowB); r.draw(4, nSnow >> 2);
+    }
+  } else {
+    r.setPipeline(P.solid); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
+    for (let i = 0; i < 12; i++) { const g = Wd.solids.ranges[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]); }
+    for (let i = 0; i < NCHUNK; i++) {
+      const c = Wd.chunks[i], big = i > 2 && i < 6; r.setVertexBuffer(1, ibChunk[i]);
+      drawCells(r, c.start, c.lo, c.hi, 3, meshes[14 + i], 0, 0, i > 5 ? 30 : big ? 40 : 96);
+      if (big) drawCells(r, c.start, c.lo, c.hi, 3, meshes[20 + i], 0, 40, 150);
+    }
+    for (let i = 0; i < 6; i++) {
+      const lod = i === 3 || i === 4; r.setVertexBuffer(1, ibProp[i]);
+      drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[4 + i], 0, 0, lod ? 6 : 110);
+      if (lod) drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[18 + i], 0, 6, 110);
+    }
+    r.setPipeline(P.manta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
+    r.setPipeline(P.fish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
+    // kelp and plants: 9-row blades up close, 5 rows mid-range, a decimated set far away
+    r.setPipeline(P.leaf); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 18, 0, 24);
+    r.setPipeline(P.leaf5); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 24, 58);
+    r.setPipeline(P.leafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 58, 150);
+    r.setPipeline(P.leafS); r.setVertexBuffer(0, ibSmall); drawCells(r, Wd.small.start, Wd.small.lo, Wd.small.hi, 1.5, false, 6, 0, 70);
+    r.setPipeline(P.surf); r.draw(4);
+    r.setPipeline(P.back); r.draw(4);
+    r.setPipeline(P.bub); r.setVertexBuffer(0, ibBubbles); r.draw(4, nBub);
+    if (!noGlow) {
+      r.setPipeline(P.gl); r.setVertexBuffer(0, ibGl); r.draw(4, nGl);
+      r.setPipeline(P.snow); r.setVertexBuffer(0, ibSnowB); r.draw(4, nSnow);
     }
   }
 }
@@ -454,9 +579,11 @@ function render() {
   const zx = cx - PURPLE[0], zz = cz - PURPLE[1]; let zt = (44 - sqrt(zx * zx + zz * zz)) / 18; zt = zt < 0 ? 0 : zt > 1 ? 1 : zt;
   m[51] = zt * zt * (3 - 2 * zt);
   let ek = (-cy - 8) / 26; ek = ek < 0 ? 0 : ek > 1 ? 1 : ek;
-  m[56] = EXPO * (0.6 + 0.4 * ek); m[57] = RAYS; m[58] = det;
+  m[56] = EXPO * (0.6 + 0.4 * ek); m[57] = RAYS; m[58] = det; m[59] = optLow ? 4 : noReadback ? 5 : 2;
   m.set(GRADE, 60);
+  if (optLow) m[70] = max(GRADE[10], 1.55);
   m[80] = 0; m[81] = 0; m[82] = 0; m[83] = 0;
+  m[84] = 1 / W; m[85] = 1 / H; m[86] = W; m[87] = H;
   Q.writeBuffer(ubo, 0, UB);
   WT[0] = F[TIME]; Q.writeBuffer(uboW, 0, WT);
 
@@ -464,51 +591,51 @@ function render() {
   const e = device.createCommandEncoder();
   let slot = null;
   if (hasTS) { for (let i = 0; i < qRead.length; i++) if (!qRead[i].busy) { slot = qRead[i]; break; } }
-  waterPass[0].timestampWrites = slot ? tsBegin : undefined;
-  passPost.timestampWrites = slot ? tsEnd : undefined;
+  const doWater = noReadback ? !waterBaked : (!optLow || (xrFrameIdx++ & 1) === 0);
+  waterBaked = true;
+  waterPass[0].timestampWrites = passScene.timestampWrites = undefined;
+  if (passRayAdd) passRayAdd.timestampWrites = undefined;
+  if (passPost) passPost.timestampWrites = undefined;
+  if (slot) {
+    const first = doWater ? waterPass[0] : passScene;
+    const last = optLow ? (passRayAdd || passScene) : passPost;
+    if (first === last) first.timestampWrites = { querySet: qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 };
+    else { first.timestampWrites = tsBegin; last.timestampWrites = tsEnd; }
+  }
   // animated water texture + mips
-  let r = e.beginRenderPass(waterPass[0]); r.setPipeline(pWater); r.setBindGroup(0, bgWater); r.draw(3); r.end();
-  for (let i = 1; i < 5; i++) { r = e.beginRenderPass(waterPass[i]); r.setPipeline(pMip16); r.setBindGroup(0, waterBG[i - 1]); r.draw(3); r.end(); }
+  let r;
+  if (doWater) {
+    r = e.beginRenderPass(waterPass[0]); r.setPipeline(pWater); r.setBindGroup(0, bgWater); r.draw(3); r.end();
+    for (let i = 1; i < 5; i++) { r = e.beginRenderPass(waterPass[i]); r.setPipeline(pMip16); r.setBindGroup(0, waterBG[i - 1]); r.draw(3); r.end(); }
+  }
   // scene
+  const outView = optLow ? ctx.getCurrentTexture().createView() : null;
+  if (optLow) passScene.colorAttachments[0].view = outView;
   r = e.beginRenderPass(passScene);
   r.setBindGroup(0, bg0);
-  r.setPipeline(pTerrain); r.setVertexBuffer(0, vbTerrain); r.setVertexBuffer(1, ibSolids); r.setIndexBuffer(ibTerrain, 'uint32');
-  drawCells(r, T.start, T.lo, T.hi, 1.5, 1, 0, 0, 240);
-  r.setPipeline(pSolid); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
-  for (let i = 0; i < 12; i++) { const g = Wd.solids.ranges[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]); }
-  for (let i = 0; i < NCHUNK; i++) {
-    const c = Wd.chunks[i], big = i > 2 && i < 6; r.setVertexBuffer(1, ibChunk[i]);
-    drawCells(r, c.start, c.lo, c.hi, 3, meshes[14 + i], 0, 0, i > 5 ? 30 : big ? 40 : 96);
-    if (big) drawCells(r, c.start, c.lo, c.hi, 3, meshes[20 + i], 0, 40, 150);
-  }
-  for (let i = 0; i < 6; i++) {
-    const lod = i === 3 || i === 4; r.setVertexBuffer(1, ibProp[i]);
-    drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[4 + i], 0, 0, lod ? 6 : 110);
-    if (lod) drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[18 + i], 0, 6, 110);
-  }
-  r.setPipeline(pManta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
-  r.setPipeline(pFish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
-  // kelp and plants: 9-row blades up close, 5 rows mid-range, a decimated set far away
-  r.setPipeline(pLeaf); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 18, 0, 24);
-  r.setPipeline(pLeaf5); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 24, 58);
-  r.setPipeline(pLeafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 58, 150);
-  r.setPipeline(pLeafS); r.setVertexBuffer(0, ibSmall); drawCells(r, Wd.small.start, Wd.small.lo, Wd.small.hi, 1.5, false, 6, 0, 70);
-  r.setPipeline(pSurf); r.draw(4);
-  r.setPipeline(pBack); r.draw(4);
-  r.setPipeline(pBub); r.setVertexBuffer(0, ibBubbles); r.draw(4, nBub);
-  r.setPipeline(pGl); r.setVertexBuffer(0, ibGl); r.draw(4, nGl);
-  r.setPipeline(pSnow); r.setVertexBuffer(0, ibSnowB); r.draw(4, nSnow);
+  drawScene(r, deskPipes, optLow);
   r.end();
-  // light shafts
-  r = e.beginRenderPass(passRays); r.setPipeline(pRays); r.setBindGroup(0, bgRays); r.draw(3); r.end();
-  r = e.beginRenderPass(passBlur); r.setPipeline(pRB); r.setBindGroup(0, bgBlur); r.draw(3); r.end();
-  // bloom
-  for (let i = 0; i < bloomPass.length; i++) {
-    r = e.beginRenderPass(bloomPass[i]); r.setPipeline(i === 0 ? pDown0 : i < NB ? pDown : pUp); r.setBindGroup(0, bloomBG[i]); r.draw(3); r.end();
+  if (!noReadback) {
+    // light shafts
+    r = e.beginRenderPass(passRays); r.setPipeline(pRays); r.setBindGroup(0, bgRays); r.draw(3); r.end();
+    r = e.beginRenderPass(passBlur); r.setPipeline(pRB); r.setBindGroup(0, bgBlur); r.draw(3); r.end();
+    if (!optLow) {
+      // bloom
+      for (let i = 0; i < bloomPass.length; i++) {
+        r = e.beginRenderPass(bloomPass[i]); r.setPipeline(i === 0 ? pDown0 : i < NB ? pDown : pUp); r.setBindGroup(0, bloomBG[i]); r.draw(3); r.end();
+      }
+    }
   }
-  // composite
-  passPost.colorAttachments[0].view = ctx.getCurrentTexture().createView();
-  r = e.beginRenderPass(passPost); r.setPipeline(pPost); r.setBindGroup(0, bgPost); r.draw(3); r.end();
+  if (optLow) {
+    if (passRayAdd) {
+      passRayAdd.colorAttachments[0].view = outView;
+      r = e.beginRenderPass(passRayAdd); r.setPipeline(pRayAdd); r.setBindGroup(0, bgRayAdd0); r.draw(3); r.end();
+    }
+  } else {
+    // composite
+    passPost.colorAttachments[0].view = ctx.getCurrentTexture().createView();
+    r = e.beginRenderPass(passPost); r.setPipeline(pPost); r.setBindGroup(0, bgPost); r.draw(3); r.end();
+  }
   if (slot) { e.resolveQuerySet(qs, 0, 2, qResolve, 0); e.copyBufferToBuffer(qResolve, 0, slot.b, 0, 16); }
   submitList[0] = e.finish();
   Q.submit(submitList);
@@ -550,7 +677,14 @@ function frame(now) {
   const dtr = now - F[LAST]; F[LAST] = now;
   let dt = dtr / 1000; if (dt > 0.1) dt = 0.1;
   // Dynamic resolution for 60 fps: every second (0.4 s behind the menu) scale the load by k
-  if (dtr < 1e3 && (dynT += dtr) > 0 && (dynN++, dynT > (menu ? 400 : 1000))) {
+  if (optLow) {
+    if (dtr > 0 && dtr < 500 && (dynT += dtr, ++dynN, dynT > 900)) {
+      const a = dynT / dynN, g = dynGN ? dynG / dynGN : 0, budget = 1000 / xrTargetFps;
+      if (g ? g > 14.5 : a > budget * 1.06) det = max(0.45, det * 0.94);
+      else if (g ? g < 11.5 : a < budget * 0.85) det = min(0.85, det * 1.04);
+      dynN = dynT = dynG = dynGN = 0;
+    }
+  } else if (dtr < 1e3 && (dynT += dtr) > 0 && (dynN++, dynT > (menu ? 400 : 1000))) {
     const a = dynT / dynN, g = dynGN ? dynG / dynGN : 0; let k = 1;
     // with GPU timing: keep it between 9.8 and 13.6 ms
     if (g) { if (g > 13.6 || g < 9.8) k = 11.7 / g; }
@@ -658,23 +792,132 @@ await say('Letting the light inâ€¦', 1, 400);
 render(); await Q.onSubmittedWorkDone();
 setTimeout(keep, 15e3, 'abyssalLoad', ''); // the load counts as survived after 15 s of frames
 ui(true);
+let xrFovMode = 0;
+try { xrFovMode = +(localStorage.abyssalFov || 0); xrTargetFps = +(localStorage.abyssalFps || 72) === 90 ? 90 : 72; } catch {}
+const fovLabel = () => ['OFF', 'MED', 'MAX'][xrFovMode] || 'OFF';
+const fovVal = () => [0, 0.5, 1][xrFovMode] || 0;
+$('noReadBtn').textContent = 'No-Readback: ' + (noReadback ? 'ON' : 'OFF');
+$('glowBtn').textContent = 'Glow Particles: ' + (noGlow ? 'OFF' : 'ON');
+$('glowBtn').onclick = () => {
+  noGlow = !noGlow;
+  keep('abyssalNoGlow', noGlow ? '1' : '');
+  $('glowBtn').textContent = 'Glow Particles: ' + (noGlow ? 'OFF' : 'ON');
+};
 if (navigator.xr && typeof XRGPUBinding !== 'undefined') {
-  navigator.xr.isSessionSupported('immersive-vr').then((ok) => { if (ok) $('vrBtn').hidden = false; }).catch(() => {});
+  navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+    if (ok) {
+      $('vrBtn').hidden = false;
+      $('fovBtn').hidden = false;
+      $('fovBtn').textContent = 'Foveation: ' + fovLabel();
+      $('fpsBtn').hidden = false;
+      $('fpsBtn').textContent = 'Target FPS: ' + xrTargetFps;
+    }
+  }).catch(() => {});
 }
-const xrSelects = new Set();
+$('noReadBtn').onclick = () => {
+  keep('abyssalNoReadback', noReadback ? '' : '1');
+  location.reload();
+};
+$('fovBtn').onclick = () => {
+  xrFovMode = (xrFovMode + 1) % 3;
+  keep('abyssalFov', xrFovMode ? String(xrFovMode) : '');
+  $('fovBtn').textContent = 'Foveation: ' + fovLabel();
+};
+$('fpsBtn').onclick = () => {
+  xrTargetFps = xrTargetFps === 72 ? 90 : 72;
+  keep('abyssalFps', xrTargetFps === 90 ? '90' : '');
+  $('fpsBtn').textContent = 'Target FPS: ' + xrTargetFps;
+};
+const xrSelects = new Set(), rayBGCache = new WeakMap();
+let xrScale = 1.0, xrDynT = 0, xrDynN = 0, XW = 0, XH = 0, xrPipes = null, xrPassScene = null, xrPassRayAdd = null, xrDepthFmt = DEPTH, xrHasDepth = false, xrDepthSample = false;
+function initXRPipes(dfmt) {
+  if (xrPipes && xrDepthFmt === dfmt) return;
+  xrDepthFmt = dfmt;
+  if (optLow && dfmt === DEPTH) { xrPipes = deskPipes; return; }
+  const xp = (m, vsE, fsE, buffers, o = {}) => scenePipe(m, vsE, fsE, buffers, { ...o, fmt: FMT, dfmt, aa: 1 });
+  xrPipes = {
+    terrain: xp(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' }),
+    solidCull: xp(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' }),
+    solid: xp(mSolid, 'vs', 'fs', [vbSolid, ibSolid]),
+    leaf5: xp(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 5, FAR: 22 } }),
+    leafF: xp(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3, NEAR_FADE: 20, FAR: 92 } }),
+    leafS: xp(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3, FAR: 36 } }),
+    fish: xp(mAnim, 'vsFish', 'fsFish', [vbSolid, ibAnim]),
+    manta: xp(mAnim, 'vsManta', 'fsManta', [vbSolid, ibAnim]),
+    surf: xp(mSurf, 'vs', 'fs', [], { strip: true }),
+    back: xp(mSurf, 'vsB', 'fsB', [], { strip: true }),
+    bub: xp(mSpr, 'vsBub', 'fsBub', [ibBub], { strip: true, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }),
+    gl: xp(mLeaf, 'vsGl', 'fsGl', [ibBub], { strip: true, blend: ADD, constants: { ROWS: 7 } }),
+    snow: xp(mSpr, 'vsSnow', 'fsSnow', [ibSnow], { strip: true, blend: ADD })
+  };
+}
+if (navigator.xr && typeof XRGPUBinding !== 'undefined') initXRPipes('depth24plus');
+function resizeXR(cw, ch, vw, vh, useXRDepth) {
+  if (cw === W && ch === H && vw === XW && vh === XH) return;
+  W = cw; H = ch; XW = vw; XH = vh;
+  for (const t of targets) t.destroy();
+  targets = [];
+  let vDp = null;
+  if (!useXRDepth) {
+    const tDp = tex(cw, ch, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+    targets.push(tDp);
+    vDp = tDp.createView();
+  }
+  xrPassScene = { colorAttachments: [{ view: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+    depthStencilAttachment: { view: vDp, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: noReadback ? 'discard' : 'store' } };
+  if (!noReadback && (!useXRDepth || xrDepthSample)) {
+    const rw = max(2, vw >> 2), rh = max(2, vh >> 2);
+    const tRay = tex(rw, rh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+    const tRay2 = tex(rw, rh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+    targets.push(tRay, tRay2);
+    const vRay = tRay.createView(), vRay2 = tRay2.createView();
+    passRays = { colorAttachments: [colorAtt(vRay, true)] };
+    passBlur = { colorAttachments: [colorAtt(vRay2, true)] };
+    bgBlur = device.createBindGroup({ layout: pRB.getBindGroupLayout(0), entries: [{ binding: 0, resource: vRay }] });
+    if (vDp) {
+      bgRays = device.createBindGroup({ layout: pRaysXR.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
+        { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: vDp }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }] });
+      bgRays1 = device.createBindGroup({ layout: pRaysXR.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo1 } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
+        { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: vDp }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }] });
+    }
+    xrPassRayAdd = { colorAttachments: [{ view: null, loadOp: 'load', storeOp: 'store' }] };
+    bgRayAdd0 = device.createBindGroup({ layout: pRayAdd.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: sClamp }, { binding: 2, resource: vRay2 }] });
+    bgRayAdd1 = device.createBindGroup({ layout: pRayAdd.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo1 } }, { binding: 1, resource: sClamp }, { binding: 2, resource: vRay2 }] });
+  } else {
+    xrPassRayAdd = null;
+  }
+}
 $('vrBtn').onclick = async () => {
   if (xrSession || !navigator.xr || typeof XRGPUBinding === 'undefined') return;
   try {
     xrSession = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['webgpu'], optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'high-fixed-foveation-level'] });
-    if (xrSession.updateTargetFrameRate && (!xrSession.supportedFrameRates || Array.from(xrSession.supportedFrameRates).includes(72))) {
-      xrSession.updateTargetFrameRate(72).catch(() => {});
+    if (xrSession.updateTargetFrameRate) {
+      const rates = xrSession.supportedFrameRates ? Array.from(xrSession.supportedFrameRates) : null;
+      const targetRate = !rates || rates.includes(xrTargetFps) ? xrTargetFps : (rates.includes(72) ? 72 : rates[0]);
+      if (targetRate) xrSession.updateTargetFrameRate(targetRate).catch(() => {});
     }
     xrGpuBinding = new XRGPUBinding(xrSession, device);
-    xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT });
-    try { if ('fixedFoveation' in xrProjLayer) xrProjLayer.fixedFoveation = 1; } catch {}
+    xrProjLayer = null;
+    if (!noReadback) {
+      try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, depthStencilFormat: 'depth32float', textureUsage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, scaleFactor: 0.75 }); } catch {}
+    }
+    if (!xrProjLayer) {
+      try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, depthStencilFormat: 'depth24plus', scaleFactor: 0.75 }); } catch {}
+    }
+    if (!xrProjLayer) {
+      try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, scaleFactor: 0.75 }); } catch {}
+    }
+    if (!xrProjLayer) {
+      try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, depthStencilFormat: 'depth24plus' }); } catch {}
+    }
+    if (!xrProjLayer) {
+      xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT });
+    }
+    try { if ('fixedFoveation' in xrProjLayer) xrProjLayer.fixedFoveation = fovVal(); } catch {}
     xrSession.updateRenderState({ layers: [xrProjLayer] });
     xrRefSpace = await xrSession.requestReferenceSpace('local-floor').catch(() => xrSession.requestReferenceSpace('local'));
     xrSelects.clear();
+    xrScale = 1.0; det = min(det, 0.65); xrDynT = 0; xrDynN = 0; xrFrameIdx = 0; W = 0; XW = 0; xrHasDepth = false; xrDepthSample = false;
     xrSession.addEventListener('selectstart', (ev) => xrSelects.add(ev.inputSource));
     xrSession.addEventListener('selectend', (ev) => xrSelects.delete(ev.inputSource));
     xrSession.addEventListener('inputsourceschange', (ev) => { for (const s of ev.removed) xrSelects.delete(s); });
@@ -682,8 +925,8 @@ $('vrBtn').onclick = async () => {
     xrSession.addEventListener('end', () => {
       xrSession = xrGpuBinding = xrProjLayer = xrRefSpace = null;
       xrSelects.clear();
-      resize();
-      passPost.colorAttachments[0].loadOp = 'clear';
+      W = 0; XW = 0; resize();
+      if (passPost) passPost.colorAttachments[0].loadOp = 'clear';
       requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
     }, { once: true });
     xrSession.requestAnimationFrame(xrFrame);
@@ -694,12 +937,25 @@ $('vrBtn').onclick = async () => {
 };
 function renderXR(pose) {
   WT[0] = F[TIME]; Q.writeBuffer(uboW, 0, WT);
-  const views = pose.views;
+  const views = pose.views, doWater = noReadback ? (xrFrameIdx++ === 0) : ((xrFrameIdx++ & 1) === 0);
+  const sub0 = xrGpuBinding.getViewSubImage(xrProjLayer, views[0]);
+  const isArr = sub0.colorTexture.depthOrArrayLayers > 1;
+  const cw = isArr ? sub0.viewport.width : sub0.colorTexture.width;
+  const ch = isArr ? sub0.viewport.height : sub0.colorTexture.height;
+  xrHasDepth = !!sub0.depthStencilTexture;
+  xrDepthSample = !noReadback && xrHasDepth && !!(sub0.depthStencilTexture.usage & TU.TEXTURE_BINDING);
+  initXRPipes(xrHasDepth ? sub0.depthStencilTexture.format : DEPTH);
+  resizeXR(cw, ch, sub0.viewport.width, sub0.viewport.height, xrHasDepth);
+  const e = device.createCommandEncoder();
+  let r;
+  if (doWater) {
+    r = e.beginRenderPass(waterPass[0]); r.setPipeline(pWater); r.setBindGroup(0, bgWater); r.draw(3); r.end();
+    for (let i = 1; i < 5; i++) { r = e.beginRenderPass(waterPass[i]); r.setPipeline(pMip16); r.setBindGroup(0, waterBG[i - 1]); r.draw(3); r.end(); }
+  }
   for (let vi = 0; vi < views.length; vi++) {
     const view = views[vi];
-    const sub = xrGpuBinding.getViewSubImage(xrProjLayer, view);
+    const sub = vi === 0 ? sub0 : xrGpuBinding.getViewSubImage(xrProjLayer, view);
     const vp = sub.viewport;
-    resizeTo(max(2, vp.width & ~1), max(2, vp.height & ~1));
     const vm = view.transform.matrix, pm = view.projectionMatrix;
     const rx = vm[0], ry = vm[1], rz = vm[2];
     const ux = vm[4], uy = vm[5], uz = vm[6];
@@ -721,66 +977,67 @@ function renderXR(pose) {
     const zx = cx - PURPLE[0], zz = cz - PURPLE[1]; let zt = (44 - sqrt(zx * zx + zz * zz)) / 18; zt = zt < 0 ? 0 : zt > 1 ? 1 : zt;
     m[51] = zt * zt * (3 - 2 * zt);
     let ek = (-cy - 8) / 26; ek = ek < 0 ? 0 : ek > 1 ? 1 : ek;
-    m[56] = EXPO * (0.6 + 0.4 * ek); m[57] = RAYS; m[58] = det;
+    m[56] = EXPO * (0.6 + 0.4 * ek); m[57] = RAYS; m[58] = det; m[59] = 4;
     m.set(GRADE, 60);
+    m[70] = max(GRADE[10], 1.55);
     m[80] = vp.x; m[81] = vp.y; m[82] = ox; m[83] = oy;
-    Q.writeBuffer(ubo, 0, UB);
+    m[84] = 1 / vp.width; m[85] = 1 / vp.height; m[86] = vp.width; m[87] = vp.height;
+    Q.writeBuffer(vi === 0 ? ubo : ubo1, 0, UB);
     { let cr = floor((cz - OZ) / CELLW) | 0; cr = cr < 0 ? 0 : cr > CELLS - 1 ? CELLS - 1 : cr; let n = 0; rowOrd[n++] = cr; for (let d = 1; d < CELLS; d++) { if (cr - d >= 0) rowOrd[n++] = cr - d; if (cr + d < CELLS) rowOrd[n++] = cr + d; } }
-    const e = device.createCommandEncoder();
-    let r;
-    if (vi === 0) {
-      r = e.beginRenderPass(waterPass[0]); r.setPipeline(pWater); r.setBindGroup(0, bgWater); r.draw(3); r.end();
-      for (let i = 1; i < 5; i++) { r = e.beginRenderPass(waterPass[i]); r.setPipeline(pMip16); r.setBindGroup(0, waterBG[i - 1]); r.draw(3); r.end(); }
+    const viewDesc = sub.getViewDescriptor ? sub.getViewDescriptor() : (isArr ? { dimension: '2d', baseArrayLayer: sub.imageIndex || 0, arrayLayerCount: 1 } : undefined);
+    const outView = sub.colorTexture.createView(viewDesc);
+    xrPassScene.colorAttachments[0].view = outView;
+    xrPassScene.colorAttachments[0].loadOp = vi === 0 || isArr ? 'clear' : 'load';
+    let dpView = xrPassScene.depthStencilAttachment.view;
+    if (xrHasDepth) {
+      const dDesc = sub.getViewDescriptor ? sub.getViewDescriptor() : (sub.depthStencilTexture.depthOrArrayLayers > 1 ? { dimension: '2d', baseArrayLayer: sub.imageIndex || 0, arrayLayerCount: 1 } : undefined);
+      dpView = sub.depthStencilTexture.createView(dDesc);
+      xrPassScene.depthStencilAttachment.view = dpView;
     }
-    r = e.beginRenderPass(passScene);
-    r.setBindGroup(0, bg0);
-    r.setPipeline(pTerrain); r.setVertexBuffer(0, vbTerrain); r.setVertexBuffer(1, ibSolids); r.setIndexBuffer(ibTerrain, 'uint32');
-    drawCells(r, T.start, T.lo, T.hi, 1.5, 1, 0, 0, 240);
-    r.setPipeline(pSolid); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
-    for (let i = 0; i < 12; i++) { const g = Wd.solids.ranges[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]); }
-    for (let i = 0; i < NCHUNK; i++) {
-      const c = Wd.chunks[i], big = i > 2 && i < 6; r.setVertexBuffer(1, ibChunk[i]);
-      drawCells(r, c.start, c.lo, c.hi, 3, meshes[14 + i], 0, 0, i > 5 ? 30 : big ? 40 : 96);
-      if (big) drawCells(r, c.start, c.lo, c.hi, 3, meshes[20 + i], 0, 40, 150);
-    }
-    for (let i = 0; i < 6; i++) {
-      const lod = i === 3 || i === 4; r.setVertexBuffer(1, ibProp[i]);
-      drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[4 + i], 0, 0, lod ? 6 : 110);
-      if (lod) drawCells(r, Wd.props[i].start, Wd.props[i].lo, Wd.props[i].hi, 3, meshes[18 + i], 0, 6, 110);
-    }
-    r.setPipeline(pManta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
-    r.setPipeline(pFish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
-    r.setPipeline(pLeaf); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 18, 0, 24);
-    r.setPipeline(pLeaf5); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 24, 58);
-    r.setPipeline(pLeafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 58, 150);
-    r.setPipeline(pLeafS); r.setVertexBuffer(0, ibSmall); drawCells(r, Wd.small.start, Wd.small.lo, Wd.small.hi, 1.5, false, 6, 0, 70);
-    r.setPipeline(pSurf); r.draw(4);
-    r.setPipeline(pBack); r.draw(4);
-    r.setPipeline(pBub); r.setVertexBuffer(0, ibBubbles); r.draw(4, nBub);
-    r.setPipeline(pGl); r.setVertexBuffer(0, ibGl); r.draw(4, nGl);
-    r.setPipeline(pSnow); r.setVertexBuffer(0, ibSnowB); r.draw(4, nSnow);
-    r.end();
-    r = e.beginRenderPass(passRays); r.setPipeline(pRays); r.setBindGroup(0, bgRays); r.draw(3); r.end();
-    r = e.beginRenderPass(passBlur); r.setPipeline(pRB); r.setBindGroup(0, bgBlur); r.draw(3); r.end();
-    for (let i = 0; i < bloomPass.length; i++) {
-      r = e.beginRenderPass(bloomPass[i]); r.setPipeline(i === 0 ? pDown0 : i < NB ? pDown : pUp); r.setBindGroup(0, bloomBG[i]); r.draw(3); r.end();
-    }
-    const viewDesc = sub.getViewDescriptor ? sub.getViewDescriptor() : (sub.colorTexture.depthOrArrayLayers > 1 ? { dimension: '2d', baseArrayLayer: sub.imageIndex || 0, arrayLayerCount: 1 } : undefined);
-    passPost.colorAttachments[0].loadOp = vi === 0 ? 'clear' : 'load';
-    passPost.colorAttachments[0].view = sub.colorTexture.createView(viewDesc);
-    r = e.beginRenderPass(passPost);
+    xrPassScene.depthStencilAttachment.depthLoadOp = vi === 0 || isArr || !xrHasDepth ? 'clear' : 'load';
+    r = e.beginRenderPass(xrPassScene);
     r.setViewport(vp.x, vp.y, vp.width, vp.height, 0, 1);
     r.setScissorRect(vp.x, vp.y, vp.width, vp.height);
-    r.setPipeline(pPost); r.setBindGroup(0, bgPost); r.draw(3); r.end();
-    submitList[0] = e.finish();
-    Q.submit(submitList);
+    r.setBindGroup(0, vi === 0 ? bg0 : bg0_1);
+    drawScene(r, xrPipes, true);
+    r.end();
+    if (xrPassRayAdd) {
+      let rayBG = vi === 0 ? bgRays : bgRays1;
+      if (xrDepthSample) {
+        let pair = rayBGCache.get(sub.depthStencilTexture);
+        if (!pair) { pair = {}; rayBGCache.set(sub.depthStencilTexture, pair); }
+        const key = (sub.imageIndex || 0) * 2 + vi;
+        rayBG = pair[key];
+        if (!rayBG) {
+          rayBG = device.createBindGroup({ layout: pRaysXR.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: vi === 0 ? ubo : ubo1 } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
+            { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: dpView }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }] });
+          pair[key] = rayBG;
+        }
+      }
+      r = e.beginRenderPass(passRays); r.setPipeline(pRaysXR); r.setBindGroup(0, rayBG); r.draw(3); r.end();
+      r = e.beginRenderPass(passBlur); r.setPipeline(pRB); r.setBindGroup(0, bgBlur); r.draw(3); r.end();
+      xrPassRayAdd.colorAttachments[0].view = outView;
+      r = e.beginRenderPass(xrPassRayAdd);
+      r.setViewport(vp.x, vp.y, vp.width, vp.height, 0, 1);
+      r.setScissorRect(vp.x, vp.y, vp.width, vp.height);
+      r.setPipeline(pRayAdd); r.setBindGroup(0, vi === 0 ? bgRayAdd0 : bgRayAdd1); r.draw(3); r.end();
+    }
   }
+  submitList[0] = e.finish();
+  Q.submit(submitList);
 }
 function xrFrame(now, xf) {
   if (!xrSession) return;
   xrSession.requestAnimationFrame(xrFrame);
   const dtr = now - F[LAST]; F[LAST] = now;
   let dt = dtr / 1000; if (dt > 0.1) dt = 0.1;
+  // Gentle draw-distance adaptation so LOD transitions stay smooth
+  if (dtr > 0 && dtr < 500 && (xrDynT += dtr, ++xrDynN, xrDynT > 900)) {
+    const a = xrDynT / xrDynN, budget = 1000 / xrTargetFps;
+    if (a > budget * 1.06) det = max(0.45, det * 0.94);
+    else if (a < budget * 0.85) det = min(0.85, det * 1.04);
+    xrDynT = 0; xrDynN = 0;
+  }
   F[TIME] += dt;
   const pose = xf.getViewerPose(xrRefSpace);
   if (pose) {
