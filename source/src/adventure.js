@@ -416,9 +416,9 @@ ADV = (() => {
     function setupAbyss() {
       step = 'wake'; stepTime = 0; wakeBeat = 0; navPts = [];
       setRegion('openAbyss', true); mood('abyss');
-      // Release DOM blackout & run WebGPU blurred curved eyelid opening (PC, Mobile, & VR!)
+      // Release DOM blackout (eyelid closing disabled so VR/view stays clear)
       qFade.style.transitionDuration = '0.25s'; qFade.classList.remove('warm'); qFade.style.opacity = 0;
-      blinkT = 0; eyeOpen = 0; fadeA = 0.25; fadeRed = 0; window.GAME_UI?.fade(fadeA, eyeOpen, 0);
+      blinkT = -1; eyeOpen = 1; fadeA = 0; fadeRed = 0; window.GAME_UI?.fade(0, 1, 0);
       task('Converse with the Axolotl Spirit & follow him home', ''); progress(0, 4); target.on = false;
       player.kind = 0; player.sc = 1.05; player.tint = [1, 1, 1]; player.glow = .06; player.ghost = 0;
       // Verified rock-free corridor back to Mother & Father in the Sheltered Lagoon Cove
@@ -953,6 +953,11 @@ ADV = (() => {
             paused = false; body.classList.remove('qp');
             if (document.pointerLockElement) document.exitPointerLock?.();
           }
+          function resumeXR() {
+            if (!on) return;
+            paused = false; body.classList.remove('qp');
+            if (document.pointerLockElement) document.exitPointerLock?.();
+          }
           function restart() {
             if (!on) return;
             gen++; paused = false; ended = false;
@@ -1334,9 +1339,10 @@ ADV = (() => {
             }
             if (xrSession && player.kind === 0 && window.__xrHands) {
               const fg = window.__xrFunnel ? window.__xrFunnel[3] * .6 : 0;
+              const hBase = player.ghost ? 9 : 6, hGlow = player.ghost ? max(fg, .85) : fg;
               const H = window.__xrHands;
-              if (H.left) { const h = H.left; CAST.add(6, h.x, h.y, h.z, h.yaw, 1, 0, 1, 1, 1, 1, fg, h.pitch, h.bank); }
-              if (H.right) { const h = H.right; CAST.add(7, h.x, h.y, h.z, h.yaw, 1, .3, 1, 1, 1, 1, fg, h.pitch, h.bank); }
+              if (H.left) { const h = H.left; CAST.add(hBase, h.x, h.y, h.z, h.yaw, 1, 0, 1, 1, 1, 1, hGlow, h.pitch, h.bank); }
+              if (H.right) { const h = H.right; CAST.add(hBase + 1, h.x, h.y, h.z, h.yaw, 1, .3, 1, 1, 1, 1, hGlow, h.pitch, h.bank); }
             }
             for (const n of NPCS) if (n.on && !n.hidden) {
               const gl = n.glow + (n.talkAnim > gameTime ? .26 * (.5 + .5 * sin(gameTime * 6.5)) : 0);
@@ -1519,15 +1525,7 @@ ADV = (() => {
                 for (let i = 0; i < 12; i++) GRADE[i] += (targetGrade[i] - GRADE[i]) * gk;
               }
               function blinkStep(dt) {
-                if (blinkT < 0) return;
-                blinkT += dt;
-                if (blinkT < .65) { eyeOpen = 0; fadeA = .36; }
-                else if (blinkT < 1.35) { const u = (blinkT - .65) / .7; eyeOpen = u * u * .38; fadeA = .36 * (1 - u * .4); }
-                else if (blinkT < 1.8) { const u = (blinkT - 1.35) / .45; eyeOpen = .38 - sin(u * PI) * .26; fadeA = .22; }
-                else if (blinkT < 2.65) { const u = (blinkT - 1.8) / .85; eyeOpen = .38 + u * .42; fadeA = .22 * (1 - u * .7); }
-                else if (blinkT < 3.5) { const u = (blinkT - 2.65) / .85; eyeOpen = .80 + u * .20; fadeA = .066 * (1 - u); }
-                else { blinkT = -1; eyeOpen = 1; fadeA = 0; }
-                window.GAME_UI?.fade(fadeA, eyeOpen, fadeRed);
+                blinkT = -1; eyeOpen = 1;
               }
 
               // ------------------------------------------------------------------ HUD helpers

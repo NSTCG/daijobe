@@ -1006,9 +1006,10 @@ struct VO {
   let aux = clamp(i.n.w, 0., 1.);
   var l = i.p;
   // the manta's area-weighted normals come out inward; turn them around (both solid 0 and ghost 8)
-  var nn = select(i.n.xyz, -i.n.xyz, kind < .5 || kind > 7.5);
+  let isMantaBody = kind < .5 || (kind > 7.5 && kind < 8.5);
+  var nn = select(i.n.xyz, -i.n.xyz, isMantaBody);
   var bob = sin(t * .9 + ph) * .04;
-  if (kind < .5 || kind > 7.5) {
+  if (isMantaBody) {
     // manta: exact match with world manta wing flap and normal tilt
     let au = clamp(abs(i.n.w), 0., 1.);
     let fp = t * 1.25 * spd + ph - au * 1.2;
@@ -1436,14 +1437,8 @@ struct VO { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) a:
 @fragment fn fs(i: VO) -> @location(0) vec4f {
   let c = textureSample(tU, sC, i.uv);
   if (i.lid > .5) {
-    let p = i.uv - vec2f(.5);
-    let openH = mix(-.06, .85, u.blink.y);
-    let curve = .28 * p.x * p.x * 4. * (1. - u.blink.y * .65);
-    let slit = openH - curve;
-    let e = smoothstep(slit - .075, slit + .055, abs(p.y));
-    let a = max(u.blink.x, select(e, 0., u.blink.y > .998));
     let col = mix(vec3f(0.), vec3f(.28, .02, .03), u.blink.z);
-    return vec4f(col, clamp(a, 0., 1.));
+    return vec4f(col, clamp(u.blink.x, 0., 1.));
   }
   return vec4f(c.rgb, c.a * i.a);
 }
