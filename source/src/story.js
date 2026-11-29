@@ -132,72 +132,88 @@ for (const sc of FILM_SCENES) {
   sc.wsum = w;
 }
 
-// The cast, per scene, placed in camera space: forward / right / up metres at the
-// start of the scene, then optional drift (df, ds, du), bob (w) and spin (turns).
-// k: 0 ray, 1 hammerhead, 2 orca, 3 axolotl spirit. hd is heading relative to the
-// camera (180 faces the lens); tint multiplies the material colour.
-// The animated vector cast, per scene, in screen space: [kind, x%, y%, scale, flip, class].
-// The 3D cast experiment is off (CAST is null); these sprites carry the story.
-const C2 = (k, x, y, s, f = 0, c = '') => ({ k, x, y, s, f, c });
-const FILM_CAST2 = [
-  [C2('ray', 28, 42, 1.0, 1, 'ghost'), C2('ray', 72, 38, 1.05, 0, 'ghost'), C2('ray', 50, 56, 0.82)],
-  [C2('ray', 46, 57, 0.8, 1), C2('ray', 23, 46, 0.62, 0, 'ghost'), C2('ray', 75, 49, 0.66, 1, 'ghost')],
-  [C2('ray', 36, 53, 0.88, 0), C2('hammer', 64, 49, 1.0, 1)],
-  [C2('hammer', 18, 31, 1.05, 0, 'dark'), C2('hammer', 80, 28, 1.12, 1, 'dark'), C2('ray', 44, 60, 0.72, 1, 'dark'), C2('hammer', 59, 54, 0.9, 1)],
-  [C2('ray', 35, 60, 0.78, 1, 'ghost'), C2('axolotl', 60, 44, 1.0, 0)],
-  [C2('ray', 34, 25, 0.95, 0, 'ghost'), C2('ray', 66, 23, 0.95, 1, 'ghost'), C2('ray', 48, 58, 0.82, 1)],
-  [C2('ray', 50, 50, 0.94, 0, 'gold')],
-  [C2('ray', 41, 55, 0.86, 0, 'gold'), C2('hammer', 61, 53, 0.98, 1, 'gold')],
-  [C2('orca', 20, 30, 1.25, 0, 'dark'), C2('orca', 80, 26, 1.35, 1, 'dark'), C2('ray', 45, 59, 0.78, 0), C2('hammer', 57, 55, 0.9, 1)],
-];
-const CAST_SVG = {
-  ray: { sym: 'c-ray', vb: '0 0 460 280' }, hammer: { sym: 'c-hammer', vb: '0 0 500 260' },
-  orca: { sym: 'c-orca', vb: '0 0 560 280' }, axolotl: { sym: 'c-axolotl', vb: '0 0 320 280' },
-};
+// The cast, per scene, in the stage frame of that scene: f is metres in front of
+// the camera at the middle of the scene, s metres to its right, u metres up. The
+// offsets are baked into world space when the scene starts, so the actors stay put
+// while the camera flies past them: that parallax is what makes them read as 3D.
+// k: 0 ray, 1 hammerhead, 2 orca, 3 axolotl. hd is heading relative to the camera
+// (180 faces the lens); sc is the mesh scale, so a child is the same adult mesh at
+// a smaller scale. df/ds/du drift over the scene; w is the idle sway; spin turns;
+// tint multiplies the material; glow adds self-light. No sprites are used.
 const A = (k, f, s, u, sc, hd, tint = [1, 1, 1], o = {}) => ({ k, f, s, u, sc, hd: hd * PI / 180, tint, ...o });
+const SC_RAY = 1.9, SC_RAY_KID = 0.72, SC_HAM = 1.7, SC_HAM_KID = 0.55, SC_ORCA = 2.9, SC_ORCA_CALF = 1.25, SC_AXO = 1.15;
+// q picks the shot group: 0 = first shot of the scene, 1 = second shot. hd is the
+// heading within the shot frame (0 faces the lens, 180 swims away, 90 crosses).
 const FILM_CAST = [
   // I - the lagoon: two parents and the small ray who slips away
-  [A(0, 14, -4.2, 1.6, 1.0, 62, [1, 1, 1], { df: 1.2, w: 0.5, sf: 0.4, ph: 0.1 }),
-   A(0, 15.5, 3.8, 2.0, 1.05, 118, [1, 1, 1], { df: 0.8, w: 0.4, sf: 0.3, ph: 0.4 }),
-   A(0, 7.5, -1.0, 0.3, 0.38, 196, [1, 1, 1], { df: 3.2, ds: 3.0, w: 0.4, sf: 0.5, ph: 0.2, spin: 0.12 })],
-  // II - the reef: the young ray among three new friends
-  [A(0, 8.5, 0.4, 0.2, 0.38, 160, [1, 1, 1], { df: 1.4, w: 0.35, sf: 0.5, ph: 0.15 }),
-   A(0, 11, -4.6, 0.8, 0.32, 60, [0.9, 1, 1], { df: 1.0, w: 0.5, sf: 0.35, ph: 0.3 }),
-   A(0, 13, 4.4, 1.2, 0.34, 120, [1, 0.95, 1], { df: 0.6, w: 0.4, sf: 0.3, ph: 0.6 })],
+  [A(0, -1, -3.2, 1.0, SC_RAY, 148, [1, 1, 1], { df: 1.0, w: .45, sf: .35, ph: .1 }),
+   A(0, -2, 3.2, 1.8, SC_RAY * 1.02, 212, [1, 1, 1], { df: .7, w: .35, sf: .28, ph: .4 }),
+   A(0, .5, -.3, -.5, SC_RAY_KID, 24, [1, 1, 1], { df: 2.4, ds: 1.6, w: .3, sf: .45, ph: .2, spin: .05 }),
+   A(0, 0, 0, 0, SC_RAY_KID, 8, [1, 1, 1], { df: 1.2, w: .2, sf: .3, ph: .3, q: 1 }),
+   A(0, -1.5, -3.5, 1.5, SC_RAY, 200, [1, 1, 1], { w: .2, sf: .25, ph: .6, q: 1 })],
+  // II - the reef: the young ray among new friends
+  [A(0, 0, 0, 0, SC_RAY_KID, 12, [1, 1, 1], { df: 1.2, w: .25, sf: .4, ph: .15 }),
+   A(0, -1, -3.8, .8, SC_RAY * .68, 158, [.9, 1, 1], { df: .7, w: .4, sf: .3, ph: .3 }),
+   A(0, -2, 3.6, 1.2, SC_RAY * .7, 202, [1, .95, 1], { df: .5, w: .3, sf: .26, ph: .6 }),
+   A(0, 0, 0, 0, SC_RAY_KID, 8, [1, 1, 1], { w: .2, sf: .35, ph: .4, q: 1 }),
+   A(0, -2, 4, .6, SC_RAY * .7, 190, [1, .95, 1], { w: .25, sf: .3, ph: .7, q: 1 })],
   // III - the kelp clearing: meeting Chuchudu, the shy baby hammerhead
-  [A(0, 5.5, -1.0, -2.5, 1.2, 200, [1, 1, 1], {}),
-   A(1, 8.0, 2.0, -2.2, 1.6, 250, [1, 1, 1], {})],
+  [A(0, 0, -1, 0, SC_RAY_KID, 10, [1, 1, 1], { w: .22, sf: .3, ph: .2 }),
+   A(1, -1.2, 1.8, -.5, SC_HAM_KID, 26, [1, 1, 1], { w: .18, sf: .2, ph: .5 }),
+   A(0, 0, -1, 0, SC_RAY_KID, 16, [1, 1, 1], { w: .18, sf: .3, ph: .4, q: 1 }),
+   A(1, -1, 1.6, -.4, SC_HAM_KID, 20, [1, 1, 1], { w: .18, sf: .2, ph: .7, q: 1 })],
   // IV - the trench: the bullies circle while one lunges
-  [A(0, 6.5, -0.8, -1.6, 0.38, 25, [0.7, 0.8, 0.95], { df: 0.6, w: 0.2, ph: 0.2 }),
-   A(1, 9.5, 1.4, 0.8, 0.62, 205, [1, 1, 1], { df: 1.0, w: 0.25 }),
-   A(1, 17, -5.2, 2.5, 1.55, 70, [0.8, 0.85, 0.9], { spin: 0.20, w: 0.5, sf: 0.25 }),
-   A(1, 19, 5.4, 3.2, 1.65, 120, [0.8, 0.85, 0.9], { spin: -0.18, w: 0.4, sf: 0.3 }),
-   A(1, 14, 0.2, 5.0, 1.55, 90, [0.75, 0.8, 0.9], { df: -7.0, du: -3.0, spin: 0.08 })],
+  [A(0, 0, -.5, 0, SC_RAY_KID, 42, [.72, .82, .94], { df: 1.0, w: .22, sf: .3, ph: .2 }),
+   A(1, -2, -5, 1.5, SC_HAM, 88, [.78, .84, .9], { ds: 12, w: .4, sf: .2, ph: .1 }),
+   A(1, -3, 5, 2.2, SC_HAM * 1.05, 272, [.78, .84, .9], { ds: -11, w: .35, sf: .25, ph: .4 }),
+   A(1, -4, 0, 3.5, SC_HAM, 186, [.74, .8, .88], { df: -5, du: -2.2, w: .3, sf: .3, ph: .7 }),
+   A(1, 1, 1, -.5, SC_HAM_KID, 20, [.9, .94, .96], { w: .18, sf: .25, ph: .3 }),
+   A(0, 0, 0, 0, SC_RAY_KID, 36, [.72, .82, .94], { w: .2, sf: .3, ph: .5, q: 1 }),
+   A(1, -1.5, -4.5, 1.8, SC_HAM, 96, [.78, .84, .9], { ds: 10, w: .35, sf: .2, ph: .2, q: 1 }),
+   A(1, -2, 4.5, 2.4, SC_HAM * 1.05, 264, [.78, .84, .9], { ds: -9, w: .3, sf: .25, ph: .6, q: 1 }),
+   A(1, .8, 1, -.5, SC_HAM_KID, 16, [.9, .94, .96], { w: .18, sf: .25, ph: .5, q: 1 })],
   // V - the abyss: the exhausted ray and the glowing axolotl spirit
-  [A(0, 6.5, -1.4, -2.4, 0.38, 35, [0.8, 0.9, 1], { w: 0.3, sf: 0.3, ph: 0.2 }),
-   A(3, 8.5, 0.4, 0.1, 0.55, 200, [0.7, 1, 1], { df: 1.2, w: 0.35, sf: 0.3, ph: 0.5 })],
+  [A(0, 1, -1.6, -.3, SC_RAY_KID, 128, [.8, .9, 1], { w: .25, sf: .25, ph: .2 }),
+   A(3, -1, 1.5, 0, SC_AXO, 2, [.7, 1, 1], { df: 1.0, w: .3, sf: .3, ph: .5, glow: .7, spd: 1.15 }),
+   A(0, 1, -1.2, 0, SC_RAY_KID, 118, [.8, .9, 1], { w: .2, sf: .25, ph: .4, q: 1 }),
+   A(3, -1, 1.2, .2, SC_AXO, 2, [.7, 1, 1], { df: .8, w: .25, sf: .3, ph: .8, glow: .7, spd: 1.15, q: 1 })],
   // VI - the water-mirror: the parents far above, the ray below
-  [A(0, 8, -0.5, -0.7, 0.38, 200, [1, 1, 1], { w: 0.2 }),
-   A(0, 19, -4.0, 4.0, 1.05, 200, [0.85, 0.95, 1], { w: 0.25 }),
-   A(0, 22, 4.0, 5.0, 1.05, 200, [0.85, 0.95, 1], { w: 0.2 })],
+  [A(0, 0, 0, 0, SC_RAY_KID, 4, [1, 1, 1], { w: .18, ph: .2 }),
+   A(0, -1, -3.2, 2.2, SC_RAY, 172, [.85, .95, 1], { w: .2, ph: .5, glow: .35 }),
+   A(0, -2, 3.2, 2.8, SC_RAY, 188, [.85, .95, 1], { w: .2, ph: .8, glow: .35 }),
+   A(0, 0, 0, 0, SC_RAY_KID, 2, [1, 1, 1], { w: .15, ph: .4, q: 1 }),
+   A(0, -1, -3.4, 2.4, SC_RAY, 174, [.85, .95, 1], { w: .2, ph: .6, glow: .35, q: 1 }),
+   A(0, -2, 3.4, 3.0, SC_RAY, 186, [.85, .95, 1], { w: .2, ph: .9, glow: .35, q: 1 })],
   // VII - nine quiet tides: the ray rising through the light
-  [A(0, 6.5, 0, -1.6, 0.4, 195, [1, 1, 1], { du: 6.5, w: 0.3, sf: 0.25, spin: 0.12 })],
+  [A(0, 0, 0, 0, SC_RAY_KID, 176, [1, 1, 1], { du: 5, w: .25, sf: .25, spin: .04 }),
+   A(0, 0, 0, 0, SC_RAY_KID, 168, [1, 1, 1], { du: 2.5, w: .25, sf: .25, spin: .04, q: 1 })],
   // VIII - the golden dream: the two friends together
-  [A(0, 8, -1.5, 0, 0.4, 15, [1, 0.9, 0.65], { w: 0.25, sf: 0.25 }),
-   A(1, 8, 1.5, 0.35, 0.62, 338, [1, 0.92, 0.7], { w: 0.25, sf: 0.25 })],
-  // IX - the reckoning: orcas cross behind, the two rise into the light
-  [A(2, 21, -9.5, 2.0, 2.0, 72, [1, 1, 1], { ds: 15, w: 0.15 }),
-   A(2, 26, 8.5, 4.0, 2.2, 108, [1, 1, 1], { ds: -13, w: 0.15 }),
-   A(1, 8.5, 1.4, -1.0, 0.6, 20, [1, 0.95, 0.85], { du: 5, w: 0.25 }),
-   A(0, 8.5, -1.4, -1.0, 0.4, 20, [0.8, 0.95, 1], { du: 5, w: 0.25 })],
+  [A(0, 0, -1.5, 0, SC_RAY_KID, 36, [1, .8, .45], { w: .2, sf: .22, glow: 1.15 }),
+   A(1, 0, 1.5, .3, SC_HAM_KID, 322, [1, .82, .48], { w: .2, sf: .22, glow: 1.15 }),
+   A(0, -1, -2.2, 2.6, SC_RAY_KID, 32, [1, .8, .45], { w: .18, sf: .22, glow: 1.15, q: 1 }),
+   A(1, -1, 2.2, 2.4, SC_HAM_KID, 328, [1, .82, .48], { w: .18, sf: .22, glow: 1.15, q: 1 })],
+  // IX - the reckoning: the pod crosses behind, the two rise into the light
+  [A(2, -2, -5, 1.5, SC_ORCA, 86, [1, 1, 1], { ds: 13, spd: .55, w: .18, sf: .2 }),
+   A(2, -3, 5, 3.0, SC_ORCA * 1.02, 274, [1, 1, 1], { ds: -12, spd: .5, w: .18, sf: .2 }),
+   A(2, -1, 1, .5, SC_ORCA_CALF, 68, [1, 1, 1], { ds: 9, spd: .95, w: .14, sf: .2 }),
+   A(1, 3, 2.0, 1.0, SC_HAM_KID, 24, [1, .95, .85], { du: 4, w: .2, sf: .25, ph: .3 }),
+   A(0, 3, -2.0, 1.0, SC_RAY_KID, 24, [.8, .95, 1], { du: 4, w: .2, sf: .25, ph: .6 }),
+   A(2, -1.5, -5, 1.5, SC_ORCA, 90, [1, 1, 1], { ds: 10, spd: .55, w: .18, sf: .2, q: 1 }),
+   A(2, -2, 5, 2.8, SC_ORCA * 1.02, 270, [1, 1, 1], { ds: -10, spd: .5, w: .18, sf: .2, q: 1 }),
+   A(2, -1, 1.2, .4, SC_ORCA_CALF, 72, [1, 1, 1], { ds: 7, spd: .95, w: .14, sf: .2, q: 1 }),
+   A(1, 3, 2.0, 1.0, SC_HAM_KID, 22, [1, .95, .85], { du: 4, w: .2, sf: .25, ph: .4, q: 1 }),
+   A(0, 3, -2.0, 1.0, SC_RAY_KID, 22, [.8, .95, 1], { du: 4, w: .2, sf: .25, ph: .7, q: 1 })],
 ];
 
 STORY = (() => {
   const elFilm = $('film'), elSub = $('filmSub'), elScene = $('filmScene'), elTime = $('filmTime'), elPos = $('filmPos');
   const elChapNo = $('filmChapNo'), elChap = $('filmChapter'), elChapNum = $('filmChapNum'), elChapName = $('filmChapName');
   const elProg = $('filmProg'), elPlay = $('filmPlay'), elTrack = $('filmTrack'), elMute = $('filmMute');
-  const elFlash = $('filmFlash'), elCast = $('castLayer');
-  const castPool = [];
+  const elFlash = $('filmFlash');
+  // per-shot stage frames: a scene's actors are anchored around the camera at the
+  // middle of their own shot, so both halves of the edit are framed on their cast
+  const STAGE = new Float64Array(12), STAGE1 = new Float64Array(12), CAST_BASE = new Float64Array(12 * 3), CAST_YAW = new Float64Array(12);
+  let stageYaw = 0;
   let on = false, playing = false, t = 0, sceneIdx = -1, subIdx = -2, uiTimer = 0, lastUI = -9, introOn = false, scrub = false;
   // a short dip to black on every cut, so the film edits feel deliberate
   const flash = (v = 0.7, ms = 620) => elFlash?.animate([{ opacity: v }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
@@ -223,26 +239,46 @@ STORY = (() => {
       o.start(s); o.stop(e + 0.05);
     }
   }
-  function castSlot(j, spec) {
-    let el = castPool[j];
-    if (!el) { el = document.createElement('div'); el.className = 'cast'; elCast.appendChild(el); castPool[j] = el; }
-    const svg = CAST_SVG[spec.k];
-    if (el.dataset.k !== spec.k) {
-      el.dataset.k = spec.k;
-      el.innerHTML = '<div class="cast-in"><svg viewBox="' + svg.vb + '" aria-hidden="true"><use href="#' + svg.sym + '"/></svg></div>';
-    }
-    el.className = 'cast on' + (spec.c ? ' ' + spec.c : '');
-    el.style.left = spec.x + '%'; el.style.top = spec.y + '%';
-    el.style.transform = 'translate(-50%, -50%) scale(' + spec.s + ')';
-    el.style.setProperty('--bob', (5.4 + (j % 4) * 0.9) + 's');
-    el.style.setProperty('--delay', (-j * 0.7) + 's');
-    const inn = el.firstElementChild;
-    if (inn) inn.style.scale = spec.f ? '-1 1' : '1 1';
+  // Anchor a cast group in world space on the camera's view axis at a given local
+  // time: 9 m straight ahead of where the camera is, and looking where it looks.
+  function basisAt(sc, lt, out, D) {
+    camAt(sc, lt);
+    let dx = CP[3] - CP[0], dy = CP[4] - CP[1], dz = CP[5] - CP[2];
+    const l = hypot(dx, dy, dz) || 1e-4; dx /= l; dy /= l; dz /= l;
+    stageYaw = atan2(dx, -dz);
+    const cp2 = sqrt(max(0, 1 - dy * dy)), rx = cos(stageYaw), rz = sin(stageYaw);
+    const ux = -rz * dy, uy = rz * dx - rx * dz, uz = rx * dy;
+    out[0] = CP[0] + dx * D; out[1] = CP[1] + dy * D; out[2] = CP[2] + dz * D;
+    out[3] = rx; out[4] = 0; out[5] = rz;
+    out[6] = ux; out[7] = uy; out[8] = uz;
+    out[9] = cp2 * sin(stageYaw); out[10] = dy; out[11] = -cp2 * cos(stageYaw);
   }
-  function placeCast(i) {
-    const list = FILM_CAST2[i] || [];
-    for (let j = 0; j < castPool.length; j++) castPool[j].classList.remove('on');
-    for (let j = 0; j < list.length; j++) castSlot(j, list[j]);
+  // Bake the scene's cast into world space once. Shot A's actors are framed around
+  // its middle, shot B's around its own: the camera then flies past them inside the
+  // shot, so their depth and occlusion change instead of staying screen-pinned.
+  function stageScene(sc, idx) {
+    const s0 = sc.shots[0], s1 = sc.shots[1];
+    const m0 = sc.dur * (s0.w0 + s0.w * 0.5) / sc.wsum;
+    const m1 = sc.dur * (s1.w0 + s1.w * 0.5) / sc.wsum;
+    // close in the kelp and on the wreck, where a farther stage would sit inside
+    // the leaves or the hull; a little closer for the abyss spirit and the mirror;
+    // roomy in the open scenes so the pod can cross behind
+    let D0 = 9, D1 = 9;
+    if (idx === 2) D0 = D1 = 5;
+    else if (idx === 7) { D0 = 6; D1 = 4.2; }
+    else if (idx === 4) D0 = D1 = 7;
+    else if (idx === 5) D0 = D1 = 5;
+    else if (idx === 6) { D0 = 9; D1 = 5.5; }
+    basisAt(sc, m0, STAGE, D0); const yaw0 = stageYaw;
+    if (s1) basisAt(sc, m1, STAGE1, D1); const yaw1 = stageYaw;
+    const list = FILM_CAST[idx] || [];
+    for (let j = 0; j < list.length; j++) {
+      const a = list[j], S = a.q ? STAGE1 : STAGE;
+      CAST_BASE[j * 3] = S[0] + S[3] * a.s + S[6] * a.u + S[9] * a.f;
+      CAST_BASE[j * 3 + 1] = S[1] + S[4] * a.s + S[7] * a.u + S[10] * a.f;
+      CAST_BASE[j * 3 + 2] = S[2] + S[5] * a.s + S[8] * a.u + S[11] * a.f;
+      CAST_YAW[j] = a.q ? yaw1 : yaw0;
+    }
   }
   function chapter(sc, initial) {
     elChapNum.textContent = sc.n;
@@ -258,7 +294,7 @@ STORY = (() => {
     elChapNo.textContent = sc.n;
     chapter(sc, initial || (i === 0 && t < 7.2));
     GRADE.set(sc.gr);
-    placeCast(i);
+    stageScene(sc, i);
     if (!initial) { cue(sc.notes); flash(); }
   }
   // the shot under local scene time; writes six numbers into CP (no allocation per frame)
@@ -327,7 +363,6 @@ STORY = (() => {
     elFilm.setAttribute('aria-hidden', 'true');
     body.classList.remove('f');
     if (CAST) CAST.begin();
-    for (const el of castPool) el.classList.remove('on');
     // back to the free-swim look: no tint, no story lights
     GRADE.fill(0); GRADE[8] = 1; GRADE[10] = 1; GRADE[11] = 1;
     F[VX] = F[VY] = F[VZ] = 0;
@@ -401,6 +436,9 @@ STORY = (() => {
     get cam() { return [F[CX], F[CY], F[CZ], F[YAW], F[PIT]]; },
     get audioState() { return AC ? AC.state : null; },
     get muted() { return muted; },
+    get stage() { return STAGE; },
+    get base() { return CAST_BASE; },
+    get stageYaw() { return stageYaw; },
     seek,
     pause,
     jump,
@@ -413,31 +451,39 @@ STORY = (() => {
       camAt(sc, t - sc.start);
       // a little hand-held buoyancy, so the camera feels alive rather than on rails
       lookAt(CP[0] + Math.sin(t * 0.37 + i) * 0.07, CP[1] + Math.sin(t * 0.55 + i * 1.7) * 0.09 + Math.sin(t * 0.23 + i) * 0.05, CP[2] + Math.cos(t * 0.31 + i * 0.7) * 0.07, CP[3], CP[4], CP[5]);
-      // place the cast in camera space, so every scene is framed around its characters
+      // the cast swims in the water around the camera, not on a layer over it
+      let axo = false, axoD = 1e9, axoX = 0, axoY = 0, axoZ = 0;
+      let gold = false, goldD = 1e9, goldX = 0, goldY = 0, goldZ = 0;
       if (CAST) {
         CAST.begin();
-        const list = FILM_CAST[i], p = (t - sc.start) / sc.dur;
-        const cp2 = cos(F[PIT]), syw = sin(F[YAW]), cyw = cos(F[YAW]), fyp = sin(F[PIT]);
-        const fx = cp2 * syw, fy = fyp, fz = -cp2 * cyw, rx = cyw, rz = syw;
-        const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+        const list = FILM_CAST[i] || [], p = (t - sc.start) / sc.dur;
         for (let j = 0; j < list.length; j++) {
-          const a = list[j], wob = a.w || 0, ph = (a.ph || 0) * TAU;
-          const f = a.f + (a.df || 0) * p + wob * sin(TAU * p * (a.sf || 1) + ph);
-          const s = a.s + (a.ds || 0) * p + wob * sin(TAU * p * (a.sf || 1) + ph + 1.7);
-          const u = a.u + (a.du || 0) * p;
-          const yaw = F[YAW] + a.hd + (a.spin || 0) * p * TAU;
-          CAST.add(a.k, F[CX] + fx * f + rx * s + ux * u, F[CY] + fy * f + uy * u, F[CZ] + fz * f + rz * s + uz * u,
-            yaw, a.sc, a.sc, a.sc, ph + i * 1.7, a.tint[0], a.tint[1], a.tint[2]);
+          const a = list[j], ph = (a.ph || 0) * TAU;
+          const wob = (a.w || 0) * sin(TAU * p * (a.sf || 1) + ph);
+          const S = a.q ? STAGE1 : STAGE;
+          const bx = CAST_BASE[j * 3], by = CAST_BASE[j * 3 + 1], bz = CAST_BASE[j * 3 + 2];
+          const of = (a.df || 0) * p, os = (a.ds || 0) * p + wob * 0.5, ou = (a.du || 0) * p + wob;
+          const x = bx + S[9] * of + S[3] * os + S[6] * ou;
+          const y = by + S[10] * of + S[4] * os + S[7] * ou;
+          const z = bz + S[11] * of + S[5] * os + S[8] * ou;
+          const yaw = -CAST_YAW[j] + a.hd + (a.spin || 0) * p * TAU + sin(t * 0.27 + ph) * 0.05;
+          const spd = a.spd || (a.k === 2 ? 0.55 : a.k === 3 ? 1.15 : 1);
+          CAST.add(a.k, x, y, z, yaw, a.sc, a.ph || 0, spd, a.tint[0], a.tint[1], a.tint[2], a.glow || 0);
+          if (a.k === 3) {
+            const dd = (x - F[CX]) * (x - F[CX]) + (y - F[CY]) * (y - F[CY]) + (z - F[CZ]) * (z - F[CZ]);
+            if (dd < axoD) { axo = true; axoD = dd; axoX = x; axoY = y; axoZ = z; }
+          }
+          if ((a.glow || 0) > 1) {
+            const dd = (x - F[CX]) * (x - F[CX]) + (y - F[CY]) * (y - F[CY]) + (z - F[CZ]) * (z - F[CZ]);
+            if (dd < goldD) { gold = true; goldD = dd; goldX = x; goldY = y; goldZ = z; }
+          }
         }
         CAST.flush();
       }
-      // the axolotl spirit: a cyan point light gliding just ahead of the camera in the abyss
-      if (i === 4) {
-        GRADE[12] = CP[0] + (CP[3] - CP[0]) * 0.26;
-        GRADE[13] = CP[1] + (CP[4] - CP[1]) * 0.26 - 1.4;
-        GRADE[14] = CP[2] + (CP[5] - CP[2]) * 0.26;
-        GRADE[15] = 1.7;
-      }
+      // the axolotl spirit is a real cyan light in the abyss, following its actor
+      if (axo) { GRADE[12] = axoX; GRADE[13] = axoY; GRADE[14] = axoZ; GRADE[15] = 1.25; }
+      // and the golden dream is lit from between the two friends, not by the camera
+      if (gold) { GRADE[16] = goldX; GRADE[17] = goldY; GRADE[18] = goldZ; GRADE[19] = 2.8; }
       updateSub();
       if (t - lastUI > 0.12) { updateHud(); lastUI = t; }
       if (!introOn && t < 7.2) { introOn = true; elFilm.classList.add('intro'); }

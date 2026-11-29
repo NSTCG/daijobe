@@ -1,0 +1,34 @@
+// movement / collection test for Play the story
+import { writeFileSync, mkdirSync } from 'node:fs';
+const port = process.argv[2] || 9333;
+const dir = process.argv[3] || 'tools/shots-quest';
+mkdirSync(dir, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+const target = list.find((t) => t.type === 'page' && t.url.includes('4173')) || list.find((t) => t.type === 'page');
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map(); const logs = [];
+ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') logs.push('EX ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); };
+await new Promise((r) => { ws.onopen = r; });
+const send = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pending.set(id, (m) => (m.error ? rej(new Error(method + ': ' + JSON.stringify(m.error))) : res(m))); ws.send(JSON.stringify({ id, method, params })); });
+const ev = async (x) => { const m = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); const r = m.result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+await send('Page.enable'); await send('Runtime.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+await send('Page.navigate', { url: 'http://127.0.0.1:4173/?play=' + Date.now() });
+for (let i = 0; i < 120; i++) { const c = await ev('document.body.className').catch(() => ''); if (c.includes('m') || c.includes('e')) break; await sleep(500); }
+await sleep(500);
+await send('Page.bringToFront');
+await ev(`document.getElementById('playStory').click()`);
+await sleep(800);
+const before = await ev(`({p:__adv.player, count:document.getElementById('qCount').textContent, cast:__cast.counts, cls:document.body.className})`);
+console.log('before', before);
+const key = (type, code, key) => send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: code === 'KeyW' ? 87 : 0 });
+await key('keyDown', 'KeyW', 'w');
+await sleep(2600);
+await key('keyUp', 'KeyW', 'w');
+await sleep(300);
+const after = await ev(`({p:__adv.player, count:document.getElementById('qCount').textContent, step:__adv.step, rings:__adv.rings.filter(r=>r.on).length, obj:document.getElementById('qObj').textContent, cast:__cast.counts})`);
+console.log('after', after);
+writeFileSync(dir + '/move.png', Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+console.log('errors', logs.slice(0, 10));
+ws.close();

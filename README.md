@@ -3,7 +3,7 @@
 **A dreamy underwater world you can swim through, right in your browser.**
 
 Towering kelp forests, sunbeams pouring through a rippling surface, a sunken ship, manta rays gliding overhead.
-And all of it is made by code: no images, no 3D models, no sound files. The whole world — plus a 2:18 nine-scene film — fits in **one 118 KB HTML file**.
+And all of it is made by code: no images, no 3D models, no sound files. The whole world, the 2:18 nine-scene film and the playable story fit in **one 216 KB HTML file** (about 78 KB gzipped).
 
 ![Kelp forest with a stone whale tail and a manta ray](.github/screenshots/whale-fluke.jpg)
 
@@ -17,7 +17,7 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 
 ## Watch the film
 
-**Play the film** plays *Nine Quiet Tides*: the 2:18 story from [`story/story.html`](story/story.html), nine scenes long, staged inside this world. The narration is the original subtitle track; the camera choreography, colour grades, chapter cards and the cyan spirit light are new. The cast is the garden's own: manta rays as the rays, the reef fish as the reef, the kelp forest, the stone whale fluke and the sunken wreck.
+**Play the film** plays *Nine Quiet Tides*: the 2:18 story from [`story/story.html`](story/story.html), nine scenes long, staged inside this world. The narration is the original subtitle track; the camera choreography, colour grades, chapter cards and the cyan spirit light are new. The cast is the garden's own, and it is real 3D: the manta rays, hammerhead sharks, orcas and the axolotl spirit are instanced from the same meshes that swim through the world, lit by the same sun, caustics, fog and story lights. The young characters — the small ray, Chuchudu the baby hammerhead and the orca calf — are the adult meshes at smaller scales, so they sit in the water beside their parents instead of on a flat layer over it.
 
 | Scene | What it is |
 |---|---|
@@ -40,6 +40,27 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 | `Esc` or `✕` | Leave the film (menu) |
 
 At the end, **Watch again** replays it and **Swim freely** drops you into the world at the final shot.
+
+## Play the story
+
+**Play the story** turns *Nine Quiet Tides* into a third- or first-person adventure in the same world. You begin as the young ray in the sheltered lagoon, explore the sunlit water, meet Chuchudu the baby hammerhead, follow him into the dark, wake in the abyss with the axolotl spirit, and later play as Chuchudu himself to lead the orcas to the hammerhead nest. The last task is to roam the open sea together and gather the nine quiet tides.
+
+There are eight task beats: three lagoon rings, meeting and playing with Chuchudu, following him, four abyss gates, staying beside him until “Daijoubu yo”, finding the orcas, leading the pod to the nest, and the final nine tides. Everything is played with the garden's own 3D cast — the ray, hammerhead, orca and axolotl meshes are instanced from the same geometry that swims through the free-swim world. Chuchudu and the orca calf are the adult meshes at child scales, not separate models.
+
+| | Story controls |
+|---|---|
+| Swim | `W` `A` `S` `D` |
+| Look | Mouse (click the scene to capture it) |
+| Down / up | `Q` / `E` |
+| Faster | Hold `Shift` |
+| Interact / play | `F`, `Space`, or left click |
+| Camera | `V` switches third / first person |
+| Switch character | `C` in the final act |
+| Pause / menu | `Esc` |
+
+On a phone or tablet, a joystick appears bottom-left, up/down and interact buttons bottom-right, and dragging the scene looks around. The **VR** button enters WebXR: swim with the trigger, look with your head, and gather the tides by swimming close (no menus are shown inside the headset). Story mode uses the same procedural soundscape as the film, plus mood-based music and cues for pickups, Chuchudu's call, the ambush, the spirit, “Daijoubu yo”, the orca charge and the final release.
+
+The story is not saved between visits: **Restart** in the pause screen starts again from the lagoon. **Swim freely** returns to the free camera when the story ends.
 
 The standalone Three.js cutscene this is based on is kept in [`story/story.html`](story/story.html); `index.html` restages its narration and shot list inside the WebGPU world.
 
@@ -95,6 +116,8 @@ If loading crashes the tab, or the graphics driver gives up, the page starts aga
 - Everything is drawn with **WebGPU** directly. No game engine or 3D library is used.
 - The ship, whale tail, mantas, fish and corals are built from simple mathematical shapes.
 - The film is a timeline of nine scenes in `story.js`. Each scene holds two camera moves built from the same preset viewpoints and fly-through path the world is dressed around, plus a colour grade, a point light and a narration cue, so the whole 2:18 plays without loading anything else.
+- The film's cast is `cast.js`: one pipeline, a handful of draws, reusing the world's own manta, hammerhead, orca and axolotl vertex ranges as instanced actors. Each shot bakes its actors into world space around the camera's view axis, so the camera flies past them and they gain real depth and occlusion. Children are the same meshes with a smaller instance scale.
+- `adventure.js` reuses that cast for the playable story: it stages the same animals as quest characters and markers, drives a first/third-person swim camera with rock collision, and runs the eight tasks, two cutscenes and the ending. The mood pads and cues are synthesized on the fly with the Web Audio API, so there are still no audio files.
 - The sound is synthesized live with the Web Audio API.
 - It's built to run smoothly: about 180 fps at 2560×1440 on an RTX 5070 Ti. On slower hardware it aims for 60 fps by lowering first the resolution and then how far away plants and rocks are drawn, in small steps. The scene is already running, blurred, behind the start menu, so most of that tuning is done before you dive in. A low-end phone (Samsung Galaxy A16) reaches about 20 fps at 670×372 on Low.
 
@@ -118,6 +141,8 @@ This writes a new `index.html` next to this README. `npm run build:readable` wri
 | [`source/src/shaders.js`](source/src/shaders.js) | The look: water and fog colors, lighting, kelp, rocks, the water surface and light rays (WGSL shader code) |
 | [`source/src/main.js`](source/src/main.js) | The renderer, the camera, the controls, the six viewpoints and the camera path the world is laid out around |
 | [`source/src/story.js`](source/src/story.js) | *Nine Quiet Tides*: the nine-scene timeline, camera moves, subtitles, colour grades, spirit light and transport UI |
+| [`source/src/cast.js`](source/src/cast.js) | The 3D cast shared by the film and the game: the world's manta, hammerhead, orca and axolotl meshes as instanced actors, plus the game's quest rings and motes |
+| [`source/src/adventure.js`](source/src/adventure.js) | Play the story: the task state machine, player movement, chase camera, quest markers, cutscenes, HUD and emotion-driven music |
 | [`source/src/audio.js`](source/src/audio.js) | The soundscape |
 | [`source/src/quality.js`](source/src/quality.js) | The detail levels: which one a device starts on, and what is remembered between visits |
 | [`source/src/math.js`](source/src/math.js) | Noise, random numbers and mesh-building helpers |

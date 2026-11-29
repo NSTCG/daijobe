@@ -120,6 +120,11 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
   white-space: pre-wrap; text-shadow: 0 1px 4px #000; pointer-events: none;
 }
 
+/* the story button in the menu */
+#playStory { background: linear-gradient(#c9fff3, #4fe0c9); color: #012a26; font-size: 1.12em;
+  box-shadow: inset 0 -.2em #0003, 0 0 2.4em #4fe0c966; }
+#storyNote { font-size: .76em; letter-spacing: .1em; text-transform: uppercase; color: #9fe8f5; margin: -.25em 0 .35em; }
+
 /* the film button in the menu */
 #playFilm {
   background: linear-gradient(#fff3c4, #ffc247); color: #2b1b00; font-size: 1.08em;
@@ -154,18 +159,7 @@ body.f #film .fb { height: 8.5vh; }
 #filmVig { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, #0000 42%, #000611b8 100%); }
 #filmFlash { position: absolute; inset: 0; z-index: 25; background: #000; opacity: 0; pointer-events: none; }
 
-/* the axolotl spirit: a soft bioluminescent orb ahead of the camera in the abyss */
-#filmSpirit {
-  position: absolute; left: 50%; top: 54%; z-index: 5; width: 34vmin; height: 34vmin; margin: -17vmin 0 0 -17vmin;
-  border-radius: 50%; pointer-events: none; opacity: 0; filter: blur(9px); mix-blend-mode: screen;
-  background: radial-gradient(circle, #f4ffff 0 5%, #b6fff8 11%, #4ceee6 21%, #0b7188 38%, #062b3a00 64%);
-}
-#film[data-g=abyss] #filmSpirit { animation: spirit 7.4s ease-in-out infinite; }
-@keyframes spirit {
-  0%, 100% { opacity: .30; transform: scale(.82) translateY(3%); }
-  42% { opacity: .95; transform: scale(1.07) translateY(-2%); }
-  68% { opacity: .50; transform: scale(.93) translateY(1%); }
-}
+/* the axolotl spirit is a real lit actor in the abyss now (see shaders.js) */
 
 /* top bar: chapter + timecode (on the top black bar) */
 #filmHud {
@@ -264,7 +258,7 @@ body.f #film .fb { height: 8.5vh; }
   opacity: 0; visibility: hidden; transition: opacity 1.2s ease, visibility 1.2s; pointer-events: none;
 }
 #film.end #filmEnd { opacity: 1; visibility: visible; pointer-events: auto; }
-#film.end #filmHud, #film.end #filmCtrls, #film.end #filmSub, #film.end #filmChapter, #film.end #filmTitle, #film.end #filmSpirit { opacity: 0; }
+#film.end #filmHud, #film.end #filmCtrls, #film.end #filmSub, #film.end #filmChapter, #film.end #filmTitle { opacity: 0; }
 #film.end #filmChapter { animation: none; }
 #filmEnd .jp { font-size: clamp(.7rem, .95vw, .92rem); letter-spacing: .5em; color: #ffe6a3; text-indent: .5em; }
 #filmEnd h2 { margin: 0; font: 900 clamp(1.9rem, 4.6vw, 4.2rem)/1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #eafeff; text-shadow: 0 0 40px #1ad8f055; }
@@ -280,31 +274,75 @@ body.f #film .fb { height: 8.5vh; }
   #film button { padding: .55em .6em; }
 }
 
-/* ===================== animated story cast (vector, screen layer) ===================== */
-#castLayer { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; }
-#castLayer .cast {
-  position: absolute; left: 50%; top: 50%; width: min(23vw, 310px); opacity: 0;
-  transform-origin: 50% 50%; transition: opacity 1.1s ease; will-change: transform, opacity;
+/* ===================== Play the story: the adventure HUD ===================== */
+#quest { position: absolute; inset: 0; z-index: 13; display: none; pointer-events: none; color: #eaffff;
+  font: 700 clamp(11px, .62vw + .42vh, 14px)/1.35 ui-monospace, Consolas, monospace; letter-spacing: .06em; }
+body.q #quest { display: block; }
+body.q #m, body.q #o, body.q #film, body.q #i { display: none !important; }
+#qHud { position: absolute; top: 0; left: 0; right: 0; min-height: 9vh; display: flex; align-items: center; gap: 1.1em;
+  padding: 0 2.2em; background: linear-gradient(#020a10e6, #020a1000); z-index: 2; }
+#qAct { color: #ffe39a; letter-spacing: .2em; white-space: nowrap; text-transform: uppercase; }
+#qObj { flex: 1; color: #e6fbff; font-weight: 600; font-size: 1.04em; letter-spacing: .02em; text-transform: none; text-shadow: 0 2px 12px #000; }
+#qCount { color: #7ff3ff; letter-spacing: .16em; white-space: nowrap; }
+#qHud button { pointer-events: auto; border: 0; border-radius: 2em; padding: .62em .95em; background: #ffffff12; color: #eafcff;
+  font: inherit; letter-spacing: .12em; cursor: pointer; box-shadow: inset 0 0 0 1px #7ff3ff2e; }
+#qHud button:hover { background: #7ff3ff2e; }
+#qProg { position: absolute; top: 9vh; left: 0; right: 0; height: 2px; background: #7ff3ff14; z-index: 2; }
+#qProg i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #14a9c4, #9ff6ff); transition: width .35s ease; }
+#qSub { position: absolute; left: 50%; bottom: 15vh; transform: translateX(-50%); width: min(84vw, 60em); text-align: center;
+  font: 600 clamp(14px, 1.02vw + .6vh, 22px)/1.35 system-ui, sans-serif; letter-spacing: .005em; color: #f2feff;
+  text-shadow: 0 2px 16px #000, 0 0 44px #000; opacity: 0; transition: opacity .4s ease; }
+#qSub.on { opacity: 1; }
+#qSub em { color: #ffe39a; font-style: normal; }
+#qPrompt { position: absolute; left: 50%; bottom: 9.2vh; transform: translate(-50%, 10px); display: flex; align-items: center; gap: .25em;
+  padding: .6em 1em; border-radius: 2em; background: #02141cd9; box-shadow: inset 0 0 0 1px #7ff3ff55, 0 0 2em #7ff3ff22;
+  opacity: 0; transition: opacity .25s, transform .25s; }
+#qPrompt.on { opacity: 1; transform: translate(-50%, 0); }
+#qPrompt b { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; border-radius: .28em; background: #eaffff; color: #02141c; font-size: .92em; }
+#qArrow { position: absolute; width: 3.4em; height: 3.4em; margin: -2.2em 0 0 -1.7em; opacity: 0; transition: opacity .3s; z-index: 4; }
+#qArrow.on { opacity: 1; }
+#qArrow i { display: block; width: 100%; height: 100%; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+  background: linear-gradient(#fff, #7ff3ff); filter: drop-shadow(0 0 .9em #7ff3ffcc); }
+#qArrow.gold i { background: linear-gradient(#fff, #ffd36a); filter: drop-shadow(0 0 .9em #ffce6acc); }
+#qFoot { position: absolute; right: 2em; bottom: 2.2em; display: flex; gap: .55em; z-index: 3; }
+#qFoot button { pointer-events: auto; border: 0; border-radius: 2em; padding: .7em 1em; background: #ffffff12; color: #eafcff;
+  font: inherit; letter-spacing: .11em; text-transform: uppercase; cursor: pointer; box-shadow: inset 0 0 0 1px #7ff3ff2e; }
+#qFoot button:hover { background: #7ff3ff2e; }
+#qTouch { display: none; }
+body.q.touch #qTouch { display: block; }
+#qStick { position: absolute; left: 3vmin; bottom: 3vmin; width: 30vmin; height: 30vmin; border-radius: 50%;
+  border: 1px solid #7ff3ff44; background: radial-gradient(#7ff3ff12, #0000 68%); pointer-events: auto; touch-action: none; z-index: 6; }
+#qNub { position: absolute; left: 50%; top: 50%; width: 34%; height: 34%; margin: -17% 0 0 -17%; border-radius: 50%;
+  background: #bffcffaa; box-shadow: 0 0 2.4em #7ff3ff88; }
+#qPad { position: absolute; right: 3vmin; bottom: 36vmin; display: grid; gap: 1.2vmin; z-index: 6; }
+#qPad button, #qAct2 { pointer-events: auto; width: 12vmin; height: 12vmin; border-radius: 50%; border: 0;
+  background: #02141ccc; color: #eaffff; font: 800 1.2em system-ui, sans-serif; box-shadow: inset 0 0 0 1px #7ff3ff44; touch-action: none; }
+#qPad button:active, #qAct2:active, #qAct2.on { background: #7ff3ff; color: #02141c; }
+#qAct2 { position: absolute; right: 4vmin; bottom: 20vmin; width: 14vmin; height: 14vmin; font-size: 1.5em; z-index: 6; }
+#qFade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s ease; pointer-events: none; z-index: 20; }
+#qFade.warm { background: #2a0a08; }
+#qPausePanel, #qEnd { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 1em;
+  background: radial-gradient(80% 80% at 50% 38%, #0b4259e8, #020a12fa 74%); z-index: 22; pointer-events: auto; text-align: center; padding: 2em; }
+body.qp #qPausePanel, body.qe #qEnd { display: grid; }
+#qPausePanel h2, #qEnd h2 { margin: 0; font: 900 clamp(1.8rem, 4vw, 3.4rem)/1 system-ui, sans-serif; letter-spacing: .06em;
+  text-transform: uppercase; color: #0000; background: linear-gradient(#fff 22%, #7ff3ff 62%, #14a9c4); -webkit-background-clip: text; background-clip: text; }
+#qPausePanel p, #qEnd p { margin: 0; max-width: 42em; color: #d8f6ff; font: 600 clamp(12px, .8vw + .5vh, 17px)/1.5 system-ui, sans-serif; }
+#qEnd .jp { color: #ffe39a; letter-spacing: .2em; font: 700 .95em ui-monospace, monospace; }
+#qPausePanel button, #qEnd button { border: 0; border-radius: 2em; padding: .9em 1.4em; background: #ffffff14; color: #eafcff;
+  font: 800 clamp(10px, .7vw + .4vh, 14px)/1 system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase; cursor: pointer; }
+#qPausePanel button:hover, #qEnd button:hover { background: #7ff3ff33; }
+#qEnd .row, #qPausePanel .row { display: flex; flex-wrap: wrap; gap: .7em; justify-content: center; }
+#qEnd .row button:first-child { background: linear-gradient(#b7ffe8, #48d9c2); color: #012a26; }
+#qStats { color: #9fe8f5; font: 600 .9em ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+@media (max-width: 700px), (max-height: 500px) {
+  #qHud { min-height: 11vh; padding: 0 1em; gap: .6em; }
+  #qAct { font-size: .85em; letter-spacing: .1em; }
+  #qObj { font-size: .88em; }
+  #qSub { bottom: 19vh; width: 92vw; }
+  #qFoot { right: 50%; transform: translateX(50%); bottom: 1em; }
+  #qFoot button { padding: .55em .7em; font-size: .8em; }
+  #qProg { top: 11vh; }
 }
-#castLayer .cast.on { opacity: 1; }
-#castLayer .cast-in { animation: castBob 6.8s ease-in-out infinite; filter: drop-shadow(0 .5em 1em #0008); }
-#castLayer .cast-in svg { display: block; width: 100%; height: auto; overflow: visible; }
-#castLayer .cast[data-k=ray] { width: min(23vw, 320px); }
-#castLayer .cast[data-k=hammer] { width: min(25vw, 350px); }
-#castLayer .cast[data-k=orca] { width: min(34vw, 500px); }
-#castLayer .cast[data-k=axolotl] { width: min(14vw, 190px); filter: drop-shadow(0 0 2em #6ffaffcc); }
-#castLayer .cast.ghost { filter: blur(1px) brightness(.62) saturate(.7); }
-#castLayer .cast.gold { filter: sepia(.35) saturate(1.4) brightness(1.18) drop-shadow(0 0 1.4em #ffce6a88); }
-#castLayer .cast.dark { filter: brightness(.45) saturate(.6) drop-shadow(0 0 1em #071018aa); }
-.cast-wingL, .cast-wingR { transform-box: fill-box; animation: castFlap 2.7s ease-in-out infinite; }
-.cast-wingL { transform-origin: 100% 55%; }
-.cast-wingR { transform-origin: 0% 55%; }
-@keyframes castFlap { 0%, 100% { transform: scaleY(1) rotate(0deg); } 50% { transform: scaleY(.62) rotate(2deg); } }
-@keyframes castBob {
-  0%, 100% { translate: 0 -.45em; rotate: -1.4deg; }
-  50% { translate: 0 .55em; rotate: 1.4deg; }
-}
-#castLayer .cast-in { animation-duration: var(--bob, 6.8s); animation-delay: var(--delay, 0s); }
 
 /* ===================== Tide Run: the playable layer ===================== */
 #playGame { background: linear-gradient(#b7ffe8, #48d9c2); color: #012a26; }
@@ -414,6 +452,8 @@ body.vr #gameCross { opacity: .8; }
   <div id=a>
     <div id=l><div id=p><i id=b></i></div><p id=s>Diving…</p><p id=w hidden>Use Google Chrome for optimal experience</p></div>
     <div id=g>
+      <button id=playStory>▶ Play the story</button>
+      <p id=storyNote>Swim as the ray · 8 tasks · 3D world</p>
       <button id=playFilm>▶ Play the film</button>
       <p id=filmNote>Nine scenes · 2:18 · <b>sound on</b></p>
       <button id=playGame>Tide Run</button>
@@ -450,67 +490,43 @@ body.vr #gameCross { opacity: .8; }
 <button id=o aria-label=Menu>≡</button>
 <pre id=i></pre>
 
-<!-- vector cast sprites (the film's animated characters) -->
-<svg id="castSprites" width="0" height="0" aria-hidden="true" style="position:absolute;left:-9999px">
-  <defs>
-    <linearGradient id="gRayBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a5b68"/><stop offset=".55" stop-color="#1b8d8f"/><stop offset="1" stop-color="#8fe8d8"/></linearGradient>
-    <linearGradient id="gRayBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c4654"/><stop offset="1" stop-color="#bfe9e2"/></linearGradient>
-    <linearGradient id="gHamBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d6f6b"/><stop offset="1" stop-color="#d9e4dc"/></linearGradient>
-    <linearGradient id="gHamHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f827c"/><stop offset="1" stop-color="#c6d4ca"/></linearGradient>
-    <linearGradient id="gOrcaBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050b14"/><stop offset=".65" stop-color="#101d2a"/><stop offset="1" stop-color="#2a3b48"/></linearGradient>
-    <linearGradient id="gAxoBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ffff0"/><stop offset="1" stop-color="#2bd8d4"/></linearGradient>
-    <radialGradient id="gAxoGlow"><stop offset="0" stop-color="#7ff3ff" stop-opacity=".65"/><stop offset="1" stop-color="#7ff3ff" stop-opacity="0"/></radialGradient>
-  </defs>
-  <symbol id="c-ray" viewBox="0 0 460 280">
-    <g class="cast-wingL"><path d="M232 108 C196 94 138 98 60 136 C124 172 184 180 224 180 Z" fill="url(#gRayBack)"/></g>
-    <g class="cast-wingR"><path d="M228 108 C264 94 322 98 400 136 C336 172 276 180 236 180 Z" fill="url(#gRayBack)"/></g>
-    <ellipse cx="230" cy="134" rx="35" ry="27" fill="url(#gRayBody)"/>
-    <path d="M230 158 C238 198 232 238 218 270" stroke="#0b3b45" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <path d="M214 116 l-20 12 M246 116 l20 12" stroke="#0b3b45" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <circle cx="221" cy="126" r="3.4" fill="#041b22"/><circle cx="239" cy="126" r="3.4" fill="#041b22"/>
-    <g fill="#ffe09a" opacity=".9">
-      <circle cx="150" cy="142" r="2.6"/><circle cx="120" cy="150" r="2"/><circle cx="178" cy="156" r="2.2"/>
-      <circle cx="306" cy="146" r="2.4"/><circle cx="336" cy="154" r="2"/><circle cx="270" cy="158" r="2"/>
-    </g>
-    <path d="M180 176 C204 184 256 184 280 176" stroke="#a9f0e6" stroke-width="2" fill="none" opacity=".5"/>
-  </symbol>
-  <symbol id="c-hammer" viewBox="0 0 500 260">
-    <path d="M184 130 C184 94 244 80 314 88 C384 96 442 114 476 130 C442 146 384 162 314 168 C244 176 184 164 184 130 Z" fill="url(#gHamBody)"/>
-    <path d="M188 106 L92 92 C72 106 72 154 92 168 L188 150 Z" fill="url(#gHamHead)"/>
-    <path d="M320 88 L346 36 L382 96 Z" fill="#83958d"/>
-    <path d="M472 130 L502 94 L496 132 L512 166 L472 136 Z" fill="#9bada2"/>
-    <path d="M292 150 L250 206 L314 168 Z" fill="#93a69b"/>
-    <path d="M226 120 l0 26 M240 118 l0 28 M254 118 l0 26 M268 120 l0 24" stroke="#5a6a62" stroke-width="2.4" opacity=".7"/>
-    <circle cx="116" cy="122" r="8" fill="#0a1012"/><circle cx="113" cy="119" r="2.6" fill="#dff7ff"/>
-    <path d="M96 146 C112 156 132 155 146 148" stroke="#3f4e48" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M184 118 C204 110 232 108 252 112" stroke="#f2fbf4" stroke-width="3" fill="none" opacity=".55"/>
-  </symbol>
-  <symbol id="c-orca" viewBox="0 0 560 280">
-    <path d="M140 142 C152 96 224 72 316 76 C406 80 484 104 528 140 C484 176 406 198 316 200 C224 202 152 184 140 142 Z" fill="url(#gOrcaBody)"/>
-    <path d="M178 166 C238 196 344 204 478 156 C412 190 300 208 208 190 Z" fill="#eaf7ff"/>
-    <path d="M206 112 C220 98 248 102 254 120 C244 136 214 134 206 124 Z" fill="#eaf7ff"/>
-    <path d="M330 78 L360 18 L402 94 Z" fill="#060c16"/>
-    <path d="M522 136 L558 104 L550 142 L566 178 L522 148 Z" fill="#0b1420"/>
-    <path d="M300 164 L256 226 L322 184 Z" fill="#0a131e"/>
-    <circle cx="226" cy="118" r="4.6" fill="#fff"/><circle cx="227" cy="118" r="2" fill="#0a1018"/>
-    <path d="M470 132 C500 128 520 130 540 134" stroke="#9fc6d8" stroke-width="2" fill="none" opacity=".4"/>
-  </symbol>
-  <symbol id="c-axolotl" viewBox="0 0 320 280">
-    <ellipse cx="160" cy="150" rx="108" ry="118" fill="url(#gAxoGlow)"/>
-    <path d="M160 194 C192 220 210 242 216 264" stroke="url(#gAxoBody)" stroke-width="17" fill="none" stroke-linecap="round"/>
-    <ellipse cx="160" cy="172" rx="52" ry="56" fill="url(#gAxoBody)"/>
-    <circle cx="160" cy="118" r="47" fill="url(#gAxoBody)"/>
-    <g stroke="#ff9fd8" stroke-width="9" fill="none" stroke-linecap="round">
-      <path d="M120 104 C96 92 82 76 76 58"/><path d="M124 118 C98 116 78 108 58 98"/><path d="M126 132 C102 140 84 152 70 170"/>
-      <path d="M200 104 C224 92 238 76 244 58"/><path d="M196 118 C222 116 242 108 262 98"/><path d="M194 132 C218 140 236 152 250 170"/>
-    </g>
-    <circle cx="143" cy="112" r="8" fill="#032a2c"/><circle cx="177" cy="112" r="8" fill="#032a2c"/>
-    <circle cx="146" cy="109" r="2.6" fill="#eaffff"/><circle cx="180" cy="109" r="2.6" fill="#eaffff"/>
-    <path d="M146 136 C154 144 166 144 174 136" stroke="#045a58" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-    <path d="M136 208 C124 226 120 238 122 250 M184 208 C196 226 200 238 198 250" stroke="url(#gAxoBody)" stroke-width="13" fill="none" stroke-linecap="round"/>
-    <circle cx="128" cy="178" r="7" fill="#ff9fd8" opacity=".35"/><circle cx="192" cy="178" r="7" fill="#ff9fd8" opacity=".35"/>
-  </symbol>
-</svg>
+<!-- Play the story: an interactive, task-driven dive through the same garden -->
+<div id=quest aria-hidden=true>
+  <div id=qHud>
+    <b id=qAct>I · The Sheltered Lagoon</b>
+    <span id=qObj>Explore the lagoon</span>
+    <span id=qCount></span>
+    <button id=qPause title="Pause (Esc)">❚❚</button>
+  </div>
+  <div id=qProg><i id=qBar></i></div>
+  <div id=qSub></div>
+  <div id=qArrow><i></i></div>
+  <div id=qPrompt><b>F</b><span id=qPromptText>Interact</span></div>
+  <div id=qFoot>
+    <button id=qSwitch hidden>Switch</button>
+    <button id=qView>3rd person</button>
+    <button id=qVrButton hidden>VR</button>
+    <button id=qMute>Sound</button>
+  </div>
+  <div id=qTouch>
+    <div id=qStick><i id=qNub></i></div>
+    <div id=qPad><button id=qUp aria-label="Swim up">▲</button><button id=qDown aria-label="Swim down">▼</button></div>
+    <button id=qAct2 aria-label="Interact">◎</button>
+  </div>
+  <div id=qFade></div>
+  <div id=qPausePanel>
+    <h2>Paused</h2>
+    <p id=qPauseTip>WASD swim · mouse look · Q / E down / up · Shift faster · F interact · V camera · C switch · Esc pause</p>
+    <div class=row><button id=qResume>Resume</button><button id=qRestart>Restart</button><button id=qQuit>Menu</button></div>
+  </div>
+  <div id=qEnd>
+    <p class=jp>大丈夫よ · Daijoubu yo</p>
+    <h2>The open sea</h2>
+    <p>“It’s okay. I had a good life. I hope you find one too.”</p>
+    <p id=qStats></p>
+    <div class=row><button id=qAgain>Play again</button><button id=qFree>Swim freely</button><button id=qEndMenu>Menu</button></div>
+  </div>
+</div>
 
 <!-- Tide Run: a tiny rhythm game played inside each cutscene -->
 <div id="game" aria-hidden="true">
@@ -543,9 +559,7 @@ body.vr #gameCross { opacity: .8; }
 <div id="film" aria-hidden="true">
   <div id="filmGrade"></div>
   <div id="filmVig"></div>
-  <div id="filmSpirit"></div>
   <div id="filmFlash"></div>
-  <div id="castLayer"></div>
   <div id="filmRings"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="fb fbT"></div><div class="fb fbB"></div>
   <header id="filmHud">

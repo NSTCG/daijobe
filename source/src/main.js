@@ -453,9 +453,11 @@ if (hasTS) {
 // ---------------------------------------------------------------- frame
 let hud = false;
 let STORY = null; // story.js fills this in after the renderer is ready
-let CAST = null;  // reserved for the experimental 3D cast
+let CAST = null;  // cast.js turns on the story's 3D actors
+let ADV = null;   // adventure.js turns on the playable story
 let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, hMin = 1e9, hPer = 1e9, hLate = 0, hTot = 0, tId = -1, tN = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0;
-const TANH = 0.6, NEAR = 0.1, EXPO = 0.62, RAYS = 0.54;
+const TANH = 0.6, NEAR = 0.1, RAYS = 0.54;
+let EXPO = 0.62;
 let cullTX = TANH, cullTY = TANH;
 const submitList = [null];
 const rowOrd = new Uint8Array(CELLS);
@@ -528,6 +530,7 @@ function drawScene(r, P, opt) {
     r.setPipeline(P.hammerhead); r.setVertexBuffer(1, ibHammer); r.drawIndexed(HAMMER.ib.length, nHammer, HAMMER.i0, HAMMER.v0, 0);
     r.setPipeline(P.axolotl); r.setVertexBuffer(1, ibAxo); r.drawIndexed(AXO.ib.length, nAxo, AXO.i0, AXO.v0, 0);
     r.setPipeline(P.fish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
+    if (CAST) CAST.draw(r, !!xrSession);
     r.setPipeline(P.leaf5); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 0, 22);
     r.setPipeline(P.leafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 13, 92);
     r.setPipeline(P.leafS); r.setVertexBuffer(0, ibSmall); drawCells(r, Wd.small.start, Wd.small.lo, Wd.small.hi, 1.5, false, 6, 0, 36);
@@ -556,6 +559,7 @@ function drawScene(r, P, opt) {
     r.setPipeline(P.hammerhead); r.setVertexBuffer(1, ibHammer); r.drawIndexed(HAMMER.ib.length, nHammer, HAMMER.i0, HAMMER.v0, 0);
     r.setPipeline(P.axolotl); r.setVertexBuffer(1, ibAxo); r.drawIndexed(AXO.ib.length, nAxo, AXO.i0, AXO.v0, 0);
     r.setPipeline(P.fish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
+    if (CAST) CAST.draw(r, !!xrSession);
     // kelp and plants: 9-row blades up close, 5 rows mid-range, a decimated set far away
     r.setPipeline(P.leaf); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 18, 0, 24);
     r.setPipeline(P.leaf5); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 24, 58);
@@ -712,7 +716,8 @@ function frame(now) {
     dynN = dynT = dynG = dynGN = 0; resize();
   }
   F[TIME] += dt;
-  if (STORY && STORY.on) STORY.tick(dt);
+  if (ADV && ADV.on) ADV.tick(dt);
+  else if (STORY && STORY.on) STORY.tick(dt);
   else {
     // touch: holding the finger away from where it went down keeps turning, like a joystick
     if (tId >= 0) {
@@ -755,7 +760,7 @@ const key = (e, v) => {
   }
 };
 // behind the menu only the stats and mute keys work; the film has its own keys
-addEventListener('keydown', (e) => { if (STORY && STORY.on) return; if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); key(e, 1); });
+addEventListener('keydown', (e) => { if (STORY && STORY.on) return; if (ADV && ADV.on) return; if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); key(e, 1); });
 addEventListener('keyup', (e) => key(e, 0));
 const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = 0; };
 const capture = () => { sound(); const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
@@ -794,7 +799,7 @@ const go = () => {
 bDive.onclick = go; $('o').onclick = () => ui(true);
 // detail buttons: the current level is lit, the others reload the page with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { keep('abyssal', 2 - i); location.reload(); }; });
-document.addEventListener('pointerlockchange', () => ui(!document.pointerLockElement));
+document.addEventListener('pointerlockchange', () => { if (ADV && ADV.on) return; ui(!document.pointerLockElement); });
 
 // draw the first frame and wait for the GPU to finish it (pipelines get compiled on first use) before the reveal
 lookAt(...POSES[0]);
@@ -900,7 +905,7 @@ function resizeXR(cw, ch, vw, vh, useXRDepth) {
     xrPassRayAdd = null;
   }
 }
-$('vrBtn').onclick = async () => {
+const startXR = async () => {
   if (xrSession || !navigator.xr || typeof XRGPUBinding === 'undefined') return;
   try {
     xrSession = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['webgpu'], optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'high-fixed-foveation-level'] });
@@ -934,12 +939,13 @@ $('vrBtn').onclick = async () => {
     xrSession.addEventListener('selectstart', (ev) => xrSelects.add(ev.inputSource));
     xrSession.addEventListener('selectend', (ev) => xrSelects.delete(ev.inputSource));
     xrSession.addEventListener('inputsourceschange', (ev) => { for (const s of ev.removed) xrSelects.delete(s); });
-    body.className = 'g'; menu = false;
+    body.className = ADV && ADV.on ? 'q' : 'g'; menu = false;
     xrSession.addEventListener('end', () => {
       xrSession = xrGpuBinding = xrProjLayer = xrRefSpace = null;
       xrSelects.clear();
       W = 0; XW = 0; resize();
       if (passPost) passPost.colorAttachments[0].loadOp = 'clear';
+      body.className = ADV && ADV.on ? 'q' : 'g';
       requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
     }, { once: true });
     xrSession.requestAnimationFrame(xrFrame);
@@ -948,6 +954,8 @@ $('vrBtn').onclick = async () => {
     if (xrSession) { xrSession.end().catch(() => {}); xrSession = null; }
   }
 };
+$('vrBtn').onclick = startXR;
+window.__startXR = startXR;
 function renderXR(pose) {
   WT[0] = F[TIME]; Q.writeBuffer(uboW, 0, WT);
   const views = pose.views, doWater = noReadback ? (xrFrameIdx++ === 0) : ((xrFrameIdx++ & 1) === 0);
@@ -1079,6 +1087,7 @@ function xrFrame(now, xf) {
     y = y < -52 ? -52 : y > -1.2 ? -1.2 : y;
     F[VX] = vx; F[VY] = vy; F[VZ] = vz; F[MX] = x - F[CX]; F[MY] = y - F[CY]; F[MZ] = z - F[CZ];
     collide();
+    if (ADV && ADV.on) ADV.tickXR(dt, pose);
     renderXR(pose);
   }
 }

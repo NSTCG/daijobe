@@ -968,62 +968,142 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
 `;
 
 // ---------------------------------------------------------------- story cast: rays, hammerheads, orcas, spirit
+// The film reuses the world's own animated meshes. An instance is
+// (position, yaw), (scale, phase, speed, kind) and (tint, glow): the vertex shader
+// flaps or swims it, and the fragment shader lights it with the scene's sun, fog,
+// caustics and the story's own point lights, so the cast sits in the water.
 const W_ACTOR = S_B + /*wgsl*/`
-struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) pr: vec4f, @location(3) sp: vec4f, @location(4) col: vec4f };
-struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f, @location(3) tint: vec3f, @location(4) @interpolate(flat) kind: f32 };
+struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) b: vec4f, @location(4) c: vec4f };
+struct VO {
+  @builtin(position) cp: vec4f,
+  @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f,
+  @location(3) @interpolate(flat) kind: f32,
+  @location(4) tint: vec3f,
+  @location(5) @interpolate(flat) glow: f32,
+  @location(6) sd: f32
+};
 @vertex fn vs(i: VI) -> VO {
   var o: VO;
-  let t = g.cam.w; let yaw = i.pr.w; let ph = i.sp.w;
-  var l = i.p * i.sp.xyz;
-  // manta wings flap around the span coordinate
-  if (i.col.w < .5) {
-    let au = abs(i.n.w);
-    l.y += sin(t * 4.4 + ph - au * 1.35) * .22 * pow(au, 1.5) * i.sp.y;
+  let t = g.cam.w;
+  let yaw = i.a.w; let sz = i.b.x; let ph = i.b.y * TAU; let spd = max(i.b.z, .3); let kind = i.b.w;
+  let aux = clamp(i.n.w, 0., 1.);
+  var l = i.p;
+  var bob = sin(t * .9 + ph) * .04;
+  if (kind < .5) {
+    // manta: the wing tips flap and the tail trails behind
+    let au = clamp(abs(i.n.w), 0., 1.);
+    let fp = t * 2.05 + ph - au * 1.3;
+    l.y += sin(fp) * (.30 * pow(au, 1.5) + .012);
+    l.x += sin(t * .75 + ph - l.z * 1.7) * .03 * au;
+    bob = sin(t * .8 + ph) * .08;
+  } else if (kind < 1.5) {
+    // hammerhead: a lateral S-wave growing toward the caudal fin
+    let w = pow(aux, 1.25);
+    l.x += sin(t * spd * 3.3 + ph - w * 4.2) * w * .26;
+    bob = sin(t * spd * 1.5 + ph) * .025;
+  } else if (kind < 2.5) {
+    // orca: a slow vertical undulation of the spine and flukes
+    let w = pow(aux, 1.4);
+    l.y += sin(t * spd * 1.9 + ph - w * 3.5) * w * .17;
+    bob = sin(t * spd * 1.1 + ph) * .05;
+  } else if (kind < 3.5) {
+    // axolotl: salamander tail sweep + feathery gill flutter
+    let w = pow(aux, 1.35);
+    l.x += sin(t * spd * 3.0 + ph - w * 4.4) * w * .20;
+    l.z += sin(t * 5.2 + ph + abs(i.p.x) * 8.) * ss(.20, .34, abs(i.p.x)) * .02;
+    bob = sin(t * 1.4 + ph) * .03;
+  } else {
+    // marker geometry (quest rings and motes): no swimming, just a slow pulse
+    bob = 0.;
   }
-  // tail sway grows behind the head
-  let tail = max(-i.p.z, 0.);
-  l.x += sin(t * 5.2 + ph - i.p.z * 2.2) * .05 * tail * tail * i.sp.z;
-  l.y += sin(t * 2.1 + ph) * .012 * i.sp.y;
+  l.y += bob;
   let cy = cos(yaw); let sy = sin(yaw);
-  let w = i.pr.xyz + vec3f(cy * l.x + sy * l.z, l.y, sy * l.x - cy * l.z);
-  let n = normalize(vec3f(cy * i.n.x + sy * i.n.z, i.n.y, sy * i.n.x - cy * i.n.z));
-  o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = n; o.op = i.p; o.tint = i.col.rgb; o.kind = i.col.w;
+  let w = i.a.xyz + vec3f(cy * l.x + sy * l.z, l.y, -sy * l.x + cy * l.z) * sz;
+  var nn = i.n.xyz;
+  // the manta's area-weighted normals come out inward; turn them around
+  if (kind < .5) { nn = -nn; }
+  let n = normalize(vec3f(cy * nn.x + sy * nn.z, nn.y, -sy * nn.x + cy * nn.z));
+  o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = n; o.op = i.p;
+  o.kind = kind; o.tint = i.c.rgb; o.glow = i.c.w; o.sd = ph;
   return o;
 }
-// unlit spirit-light shading: readable shape, coloured markings and a bright rim,
-// so the characters stay legible in fog and against the kelp
 @fragment fn fs(i: VO) -> @location(0) vec4f {
-  let n = normalize(i.n); let V = normalize(g.cam.xyz - i.wp);
-  let k = i.kind; let p = i.op;
-  let rim = pow(1. - sat(abs(dot(n, V))), 2.2);
-  var col = vec3f(.5, .7, .7);
-  if (k < .5) {
-    let au = sat(abs(p.x));
-    col = mix(vec3f(.10, .55, .55), vec3f(.95, .70, .30), au * au);
-    let sp = step(.94, fract(sin(dot(p.xz, vec2f(12.9898, 78.233))) * 43758.5453));
-    col += vec3f(1., .88, .50) * sp * .55;
-    col += vec3f(1., .78, .35) * rim * .75;
-  } else if (k < 1.5) {
-    let au = sat(abs(p.x) / .95);
-    col = mix(vec3f(.08, .34, .46), vec3f(.52, .78, .80), au);
-    let eye = ss(.10, .035, length(vec2f(abs(p.x) - .70, p.z - 1.02)));
-    col = mix(col, vec3f(.01, .03, .04), eye);
-    col += vec3f(.55, .92, 1.) * rim * .60;
-  } else if (k < 2.5) {
-    col = mix(vec3f(.012, .035, .085), vec3f(.72, .86, .92), ss(.25, -.45, n.y));
-    let eye = ss(.30, .18, length(vec2f(abs(p.x) - .38, p.z - 1.30)));
-    col = mix(col, vec3f(.85, .95, 1.), eye);
-    col += vec3f(.20, .55, .75) * rim * .70;
-  } else {
-    let eye = ss(.040, .012, length(vec2f(abs(p.x) - .085, p.z - .48)));
-    let gill = ss(.10, .0, abs(abs(p.x) - .26)) * ss(.02, .20, p.z);
-    col = vec3f(.22, 1., .90) + vec3f(.95, .35, .80) * gill * .8;
-    col = mix(col, vec3f(.01, .12, .12), eye);
-    col += vec3f(.40, 1., 1.) * rim * .85;
+  let n = normalize(i.n);
+  let V = normalize(g.cam.xyz - i.wp);
+  let L = g.sun.xyz;
+  let dist = length(i.wp - g.cam.xyz);
+  var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
+  let z = zone(i.wp); let vv = vol(i.wp);
+  let E = sunE(i.wp.y, z) * (.55 + .45 * shadow1(i.wp));
+  let p = i.op; let ax = abs(p.x); let kind = i.kind;
+  var alb = vec3f(.35, .55, .55);
+  var gloss = .5;
+  if (kind > 3.5) {
+    // quest rings and motes: pure emissive, soft rim, gentle pulse
+    let rim = pow(1. - sat(abs(dot(n, V))), 1.4);
+    let pulse = .78 + .22 * sin(g.cam.w * 3.1 + i.sd * 6.28);
+    var col = i.tint * (1.15 + .85 * rim) * pulse * (1. + .7 * i.glow);
+    if (kind > 4.5) { col *= 1.35; col += i.tint * .22; }
+    return fin(fog(col, i.wp, z));
   }
-  let dist = distance(i.wp, g.cam.xyz);
-  col = mix(col, wcol(zone(i.wp)) * .8, ss(16., 70., dist) * .30);
-  return vec4f(min(col * i.tint, vec3f(4.)), 1.);
+  if (kind < .5) {
+    // manta ray: charcoal-blue dorsal, pale ventral, gold flecks on the wings
+    let top = ss(-.25, .30, n.y);
+    let belly = vec3f(.20, .235, .25) * (.85 + .3 * ss(.02, .08, p.z));
+    let back = vec3f(.035, .055, .085) + vec3f(.05, .09, .13) * ss(.2, .8, sin(p.x * 5.3 + p.z * 3.7) * .5 + .5);
+    let fleck = step(.955, fract(sin(dot(floor(p.xz * 26.), vec2f(12.9898, 78.233))) * 43758.5453));
+    alb = mix(belly, back + vec3f(.62, .50, .22) * fleck * .55, top);
+    gloss = .7;
+  } else if (kind < 1.5) {
+    // hammerhead: slate back, pale belly, dark eyes at the foil tips
+    let top = ss(-.07, .07, p.y);
+    alb = mix(vec3f(.52, .58, .60), vec3f(.12, .17, .20) * (.9 + .2 * ss(.3, .8, sin(p.z * 40.) * .5 + .5)), top);
+    let eye = ss(.055, .025, length(vec2f(ax - .44, p.z - .94)));
+    alb = mix(alb, vec3f(.008, .012, .016), eye);
+    let gill = ss(.015, .0, abs(p.y)) * ss(.40, .46, p.z) * ss(.74, .68, p.z) * ss(.3, .8, sin(p.z * 90.));
+    alb *= 1. - .35 * gill;
+    gloss = .9;
+  } else if (kind < 2.5) {
+    // orca: black above, white chin, flank and eye patch, grey saddle behind the fin
+    let bellyW = mix(.13, .085, ss(.55, .25, p.z) * ss(-.10, .18, p.z));
+    let belly = ss(.02, -.06, p.y + .035 * ss(.4, 1.05, p.z)) * ss(bellyW + .05, bellyW - .02, ax) * ss(-.82, -.55, p.z) * ss(1.08, .92, p.z);
+    let fz = (p.z + .42) * 1.35; let fy = (p.y + .01 - .14 * ss(-.20, -.68, p.z)) * 2.4;
+    let flank = ss(.36, .24, length(vec2f(fz, fy))) * ss(.06, .13, ax) * ss(-.08, .02, p.y + .09);
+    let ez = (p.z - .72) * 1.1; let ey = (p.y - .045 - (p.z - .72) * .12) * 3.1;
+    let eyePatch = ss(.20, .13, length(vec2f(ez, ey))) * ss(.11, .17, ax);
+    let sz2 = (p.z + .34) * 1.45; let sy2 = (ax - .02) * 2.1;
+    let saddle = ss(.34, .14, length(vec2f(sz2, sy2))) * ss(.02, .12, p.y) * (1. - ss(.16, .24, p.y) * ss(.14, -.02, p.z));
+    alb = vec3f(.014, .020, .030) * (.9 + .2 * ss(.2, .8, sin(p.z * 20.) * .5 + .5));
+    alb = mix(alb, vec3f(.24, .29, .33), saddle * .55);
+    alb = mix(alb, vec3f(.86, .89, .91), sat(belly + flank + eyePatch));
+    let eye = ss(.028, .012, length(vec2f(p.z - .87, p.y - .015))) * ss(.12, .18, ax);
+    alb = mix(alb, vec3f(.005, .007, .01), eye);
+    gloss = 1.4;
+  } else {
+    // axolotl spirit: cream-rose body, coral gills and a soft bioluminescent crest
+    let gill = ss(.17, .26, ax) * ss(.24, .40, p.z) * ss(.66, .52, p.z) * ss(-.06, .02, p.y);
+    let crest = ss(.04, .012, ax) * max(ss(.075, .14, p.y) * ss(.44, .32, p.z), ss(-.055, -.11, p.y) * ss(-.30, -.42, p.z));
+    alb = mix(vec3f(.96, .80, .84), vec3f(.98, .60, .72), ss(-.06, .12, p.y));
+    alb = mix(alb, vec3f(1., .36, .55), gill);
+    let eye = ss(.042, .022, length(vec2f(ax - .172, p.z - .852))) * ss(.035, .062, p.y);
+    alb = mix(alb, vec3f(.01, .012, .02), eye);
+    gloss = 1.1;
+  }
+  let ndl = sat(dot(n, L)); let ndv = sat(dot(n, V));
+  let fillN = vec3f(n.x, abs(n.y) * .55 + .25, n.z);
+  var c = alb * (E * ndl * (.3 + ca) + amb(i.wp, fillN, vv.g, z) * 1.15 + side(i.wp, n, 1., z) * .8);
+  // the story's own lights: cyan spirit in the abyss, gold in the dream
+  c += pLight(i.wp, n) * (alb * 1.15 + .03);
+  let H = normalize(V + L);
+  let ndh = sat(dot(n, H));
+  c += E * (pow(ndh, 46.) * (.25 + gloss) + pow(ndh, 12.) * .06) * (.4 + ca);
+  let rim = pow(1. - ndv, 2.8);
+  c += (amb(i.wp, reflect(-V, n), vv.g, z) * .65 + wcol(z) * .10) * rim * (.25 + .35 * gloss);
+  if (kind > 2.5) { c += vec3f(.22, .85, .82) * (.06 + .12 * rim); }
+  c *= i.tint;
+  if (i.glow > .001) { c += i.tint * i.glow * (.22 + .55 * rim) * select(.35, 1.0, kind > 2.5); }
+  if (LOW) { return fin(fogFast(c, i.wp, z, vv.g)); }
+  return fin(fog(c, i.wp, z));
 }
 `;
 
