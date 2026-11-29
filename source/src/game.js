@@ -124,6 +124,7 @@ const GAME = (() => {
     on = true;
     document.body.classList.add('game');
     elGame.setAttribute('aria-hidden', 'false');
+    if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => 0);
     if (keepFilm) document.body.classList.add('game-from-film');
     run();
   }

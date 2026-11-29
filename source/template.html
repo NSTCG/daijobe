@@ -1,599 +1,2026 @@
 <!doctype html>
 <html lang=en>
+
 <head>
-<meta charset=utf-8>
-<title>Abyssal Garden</title>
-<meta name=viewport content="width=device-width,initial-scale=1">
-<meta name=theme-color content=#03131c>
-<style>
-/* The class on <body> is the state of the page:
+  <meta charset=utf-8>
+  <title>Abyssal Garden</title>
+  <meta name=viewport content="width=device-width,initial-scale=1">
+  <meta name=theme-color content=#03131c>
+  <style>
+    /* The class on <body> is the state of the page:
    l = loading, m = menu, g = in the scene (g p while the mouse is captured), l e = failed to start */
-html { background: #03131c; }
-body {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%; margin: 0; overflow: hidden;
-  background: radial-gradient(#0b3a4d, #03131c 70%);
-  font: 700 clamp(13px, .7vw + .9vh, 36px)/1.4 system-ui, sans-serif; color: #e8fbff;
-  -webkit-user-select: none; user-select: none;
-}
-/* a phone held upright gets the whole page turned on its side, so the scene is always landscape */
-@media (orientation: portrait) and (pointer: coarse) {
-  body { width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
-}
+    html {
+      background: #03131c;
+    }
 
-/* the scene: blurred and dimmed behind the menu, comes into focus when you dive */
-canvas {
-  position: absolute; width: 100%; height: 100%; touch-action: none; cursor: crosshair;
-  transition: filter 1s, transform 1s, opacity 2s;
-}
-body:not(.g) canvas { filter: blur(1vmax) brightness(.5); transform: scale(1.06); }
-.l canvas { opacity: 0; }
+    body {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: radial-gradient(#0b3a4d, #03131c 70%);
+      font: 700 clamp(13px, .7vw + .9vh, 36px)/1.4 system-ui, sans-serif;
+      color: #e8fbff;
+      -webkit-user-select: none;
+      user-select: none;
+    }
 
-/* menu: the loading bar and the buttons share one grid cell, so nothing jumps when they swap */
-#m {
-  position: absolute; inset: 0; display: grid; place-content: safe center center; justify-items: center; gap: min(1.4em, 3.5vmin);
-  padding: 1em 1em 4em; overflow-y: auto; text-align: center; background: radial-gradient(#03131c00 30%, #03131ccc);
-  transition: opacity .5s, visibility .5s;
-}
-.g #m, .m #l, .l #g { opacity: 0; visibility: hidden; }
-h1 {
-  margin: 0; font: 900 clamp(2em, 3.4em, 8vh)/1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase;
-  color: #0000; background: linear-gradient(#fff 25%, #7ff3ff 60%, #14a9c4);
-  -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 .06em .2em #000c);
-}
-p { margin: 0; }
-#a { display: grid; width: 27em; max-width: 100%; }
-#a > * { grid-area: 1/1; transition: opacity .8s, visibility .8s; }
-#s, #w, #q, #k, #h { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
-#w { margin-top: 1.2em; color: #7ff3ff; text-wrap: balance; }
+    /* keep menu/loading upright in portrait; only rotate into landscape side-view while playing */
+    @media (orientation: portrait) and (pointer: coarse) {
+      body:not(.l):not(.m) {
+        width: 100dvh;
+        height: 100dvw;
+        transform-origin: 0 0;
+        transform: rotate(90deg) translateY(-100%);
+      }
 
-/* loading bar */
-#p {
-  height: .5em; margin: .4em 0 1em; overflow: hidden; border-radius: 1em; background: #03131c;
-  box-shadow: 0 0 0 2px #7ff3ff80, 0 0 1.5em #14a9c4;
-}
-#b {
-  display: block; height: 100%; background: linear-gradient(90deg, #14a9c4, #9ff6ff);
-  transform: scaleX(0); transform-origin: 0; will-change: transform;
-}
-.e #p { visibility: hidden; }
-.e #s { font-size: 1.1em; letter-spacing: 0; text-transform: none; }
+      body.l #f,
+      body.m #f {
+        position: static;
+        margin-top: .6em;
+      }
 
-/* buttons */
-button, a {
-  display: flex; align-items: center; justify-content: center; gap: .6em; padding: .8em 1.4em; border: 0;
-  border-radius: .5em; background: #fff; box-shadow: inset 0 -.2em #0003, 0 .3em 1em #0009;
-  font: 800 1em/1.2 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; text-decoration: none;
-  color: #03222d; cursor: pointer; transition: transform .12s, filter .12s;
-}
-button:hover, a:hover { transform: translateY(-.12em); filter: brightness(1.15); }
-button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
-:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-#g { display: grid; gap: min(.85em, 2.2vmin); }
-#xrOpts { display: flex; flex-wrap: wrap; gap: .45em; justify-content: center; }
-#xrOpts button { flex: 1 1 auto; font-size: .72em; padding: .6em .9em; background: #03131cb3; color: #e8fbff; box-shadow: inset 0 0 0 1px #7ff3ff40; }
-#d {
-  padding: .9em; background: linear-gradient(#9ff6ff, #19c3d6); font-size: 1.3em;
-  box-shadow: inset 0 -.2em #0003, 0 0 2em #19c3d6b3;
-}
+      body.l #m,
+      body.m #m {
+        padding-bottom: 1.5em;
+      }
+    }
 
-/* GitHub and Ko-fi: always at the bottom of the menu, in their own colours */
-#f { position: absolute; left: 0; right: 0; bottom: 1.5em; display: flex; justify-content: center; gap: 1em; font-size: .8em; }
-a + a { background: #ff5e5b; color: #fff; }
-svg { width: 1.5em; height: 1.5em; fill: currentColor; }
+    /* the scene: blurred and dimmed behind the menu, comes into focus when you dive */
+    canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+      transition: filter 1s, transform 1s, opacity 2s;
+    }
 
-/* dark plates under the dive button: detail level, list of controls, touch hint */
-#q, #k, #h { padding: 1em 1.6em; border-radius: .7em; background: #03131cb3; }
+    body:not(.g) canvas {
+      filter: blur(1vmax) brightness(.5);
+      transform: scale(1.06);
+    }
 
-/* detail level: three buttons in a row, the current one lit */
-#q { display: flex; align-items: center; gap: .4em; padding: .4em; }
-#q span { flex: 1; color: #7ff3ff; }
-#q button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; color: #e8fbff; }
-#q button:hover { background: #7ff3ff33; }
-#q .on { background: linear-gradient(#9ff6ff, #19c3d6); box-shadow: inset 0 -.2em #0003; color: #03222d; pointer-events: none; }
+    .l canvas {
+      opacity: 0;
+    }
 
-/* list of controls: two groups, key caps right-aligned against their labels */
-#k { display: flex; justify-content: center; gap: 2em; text-align: left; }
-#k p { display: grid; grid-template-columns: auto auto; align-content: start; align-items: center; gap: .55em .9em; }
-#k p + p { padding-left: 2em; border-left: 2px solid #7ff3ff40; }
-#k i { display: flex; justify-self: end; align-items: center; gap: .25em; font-style: normal; }
-#k b {
-  min-width: 1.1em; padding: .2em .5em; border-radius: .35em; background: #e8fbff;
-  box-shadow: inset 0 -.15em #0004; color: #03222d; text-align: center;
-}
-#h { display: none; }
-@media (pointer: coarse), (max-height: 30em) {
-  #k { display: none; }
-}
-@media (pointer: coarse) {
-  #h { display: block; }
-}
+    /* menu: the loading bar and the buttons share one grid cell, so nothing jumps when they swap */
+    #m {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: safe center center;
+      justify-items: center;
+      gap: min(1.4em, 3.5vmin);
+      padding: 1em 1em 4em;
+      overflow-y: auto;
+      text-align: center;
+      background: radial-gradient(#03131c00 30%, #03131ccc);
+      transition: opacity .5s, visibility .5s;
+    }
 
-/* in the scene: a small menu button (hidden while the mouse is captured, Esc does the same) and the stats line */
-#o {
-  position: absolute; top: .6em; right: .6em; display: none; padding: .3em .6em; background: #03222dd9;
-  box-shadow: inset 0 0 0 2px #7ff3ff, 0 .3em 1em #0009; font-size: 1.3em; color: #e8fbff; opacity: .8;
-}
-.g #o { display: flex; }
-.p #o { display: none; }
-#i {
-  position: absolute; top: 1em; left: 1.2em; margin: 0; font: .8em/1.6 ui-monospace, Consolas, monospace;
-  white-space: pre-wrap; text-shadow: 0 1px 4px #000; pointer-events: none;
-}
+    .g #m,
+    .m #l,
+    .l #g {
+      opacity: 0;
+      visibility: hidden;
+    }
 
-/* the story button in the menu */
-#playStory { background: linear-gradient(#c9fff3, #4fe0c9); color: #012a26; font-size: 1.12em;
-  box-shadow: inset 0 -.2em #0003, 0 0 2.4em #4fe0c966; }
-#storyNote { font-size: .76em; letter-spacing: .1em; text-transform: uppercase; color: #9fe8f5; margin: -.25em 0 .35em; }
+    h1 {
+      margin: 0;
+      font: 900 clamp(2em, 3.4em, 8vh)/1 system-ui, sans-serif;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: #0000;
+      background: linear-gradient(#fff 25%, #7ff3ff 60%, #14a9c4);
+      -webkit-background-clip: text;
+      background-clip: text;
+      filter: drop-shadow(0 .06em .2em #000c);
+    }
 
-/* the film button in the menu */
-#playFilm {
-  background: linear-gradient(#fff3c4, #ffc247); color: #2b1b00; font-size: 1.08em;
-  box-shadow: inset 0 -.2em #0002, 0 0 2em #ffc24766;
-}
-#filmNote { font-size: .72em; letter-spacing: .16em; color: #ffe6a0; text-transform: uppercase; }
-#filmNote b { color: #fff; }
+    p {
+      margin: 0;
+    }
 
-/* ===================== Nine Quiet Tides — cinematic story mode ===================== */
-#film { position: absolute; inset: 0; z-index: 9; display: none; overflow: hidden; pointer-events: none; color: #f7fcff; }
-body.f #film { display: block; pointer-events: auto; }
-body.f #o, body.f #i { display: none; }
+    #a {
+      display: grid;
+      width: 27em;
+      max-width: 100%;
+    }
 
-/* 2.39:1-ish theatrical bars */
-#film .fb { position: absolute; left: 0; width: 100%; height: 0; background: #000; z-index: 20; transition: height .9s cubic-bezier(.4, 0, .2, 1); }
-#film .fbT { top: 0; }
-#film .fbB { bottom: 0; }
-body.f #film .fb { height: 8.5vh; }
+    #a>* {
+      grid-area: 1/1;
+      transition: opacity .8s, visibility .8s;
+    }
 
-/* per-chapter colour grade, drawn over the WebGPU frame */
-#filmGrade { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: background 2.2s ease; }
-#film[data-g=lagoon] #filmGrade { background: radial-gradient(120% 90% at 52% 0%, #a8fff51f, #00121c00 55%), linear-gradient(#12e8ff0d, #00101866); }
-#film[data-g=reef] #filmGrade { background: radial-gradient(90% 80% at 70% 25%, #ff7fe32b, #14001e00 60%), linear-gradient(#2a0b3a1a, #00101859); }
-#film[data-g=kelp] #filmGrade { background: radial-gradient(100% 90% at 35% 45%, #ffe46b1c, #00180f00 60%), linear-gradient(#0f2a0d1a, #0010184d); }
-#film[data-g=trench] #filmGrade { background: radial-gradient(85% 70% at 50% 45%, #00101800 18%, #000308e6 100%), linear-gradient(#000a1459, transparent 45%); }
-#film[data-g=abyss] #filmGrade { background: radial-gradient(26% 20% at 52% 62%, #6ffaff2e, #00101800 72%), radial-gradient(90% 75% at 50% 45%, #00101800 15%, #000207f2 100%); }
-#film[data-g=tides] #filmGrade { background: radial-gradient(100% 90% at 50% 55%, #b06bff2e, #00101800 65%), linear-gradient(#12002a33, #0010184d); }
-#film[data-g=dream] #filmGrade { background: radial-gradient(80% 70% at 70% 10%, #ffdc9642, #ffb34700 62%), linear-gradient(#ffb3471f, #00101859); }
-#film[data-g=open] #filmGrade { background: radial-gradient(90% 75% at 64% 0%, #b6fff052, #00101800 58%), linear-gradient(#38e8d91a, #00101840); }
-#film[data-g=mirror] #filmGrade { background: linear-gradient(180deg, #c6fbff3d, #00212e00 46%); }
+    #s,
+    #w,
+    #q,
+    #k,
+    #h {
+      font-size: .8em;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
 
-#filmVig { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, #0000 42%, #000611b8 100%); }
-#filmFlash { position: absolute; inset: 0; z-index: 25; background: #000; opacity: 0; pointer-events: none; }
+    #w {
+      margin-top: 1.2em;
+      color: #7ff3ff;
+      text-wrap: balance;
+    }
 
-/* the axolotl spirit is a real lit actor in the abyss now (see shaders.js) */
+    /* loading bar */
+    #p {
+      height: .5em;
+      margin: .4em 0 1em;
+      overflow: hidden;
+      border-radius: 1em;
+      background: #03131c;
+      box-shadow: 0 0 0 2px #7ff3ff80, 0 0 1.5em #14a9c4;
+    }
 
-/* top bar: chapter + timecode (on the top black bar) */
-#filmHud {
-  position: absolute; top: 0; left: 0; right: 0; height: 8.5vh; z-index: 22; display: flex; align-items: center; gap: 1.1em;
-  padding: 0 2.4em; font: 700 clamp(9px, .62vw + .42vh, 14px)/1 ui-monospace, Consolas, monospace;
-  letter-spacing: .19em; text-transform: uppercase; color: #cfefff; opacity: .92;
-}
-#filmHud .no { color: #ffe39a; }
-#filmHud .dot { width: .32em; height: .32em; border-radius: 50%; background: #7ff3ff; box-shadow: 0 0 1em #7ff3ff; }
-#filmTime { margin-left: auto; color: #9fd8e8; }
-#filmExit { margin-left: .6em; padding: .5em .8em; }
+    #b {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, #14a9c4, #9ff6ff);
+      transform: scaleX(0);
+      transform-origin: 0;
+      will-change: transform;
+    }
 
-/* big opening title, shown for the first seconds */
-#filmTitle {
-  position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: .75em;
-  text-align: center; opacity: 0; transition: opacity 1.2s ease; pointer-events: none; padding: 0 4vw;
-}
-#film.intro #filmTitle { opacity: 1; }
-#filmTitle .jp { font-size: clamp(.7rem, 1vw, .95rem); letter-spacing: .52em; color: #ffe6a3; text-indent: .52em; }
-#filmTitle h2 {
-  margin: 0; font: 900 clamp(2rem, 5.4vw, 5rem)/.95 system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase;
-  color: #0000; background: linear-gradient(#fff 18%, #b9fbff 58%, #3ed3ec);
-  -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 .06em .3em #000d);
-}
-#filmTitle .tag { font: 500 clamp(.72rem, 1.05vw, .98rem)/1.5 system-ui, sans-serif; letter-spacing: .14em; color: #d9f6ff; text-transform: uppercase; opacity: .8; }
+    .e #p {
+      visibility: hidden;
+    }
 
-/* chapter card on each cut */
-#filmChapter { position: absolute; left: 50%; top: 27%; z-index: 8; transform: translate(-50%, -50%); text-align: center; opacity: 0; padding: 0 5vw; }
-#filmChapter.on { animation: chap 4.2s ease forwards; }
-@keyframes chap {
-  0% { opacity: 0; transform: translate(-50%, -46%); letter-spacing: .5em; }
-  16% { opacity: 1; transform: translate(-50%, -50%); letter-spacing: .16em; }
-  72% { opacity: 1; }
-  100% { opacity: 0; }
-}
-#filmChapter b { display: block; font: 800 clamp(.7rem, .9vw, .9rem)/1 ui-monospace, monospace; letter-spacing: .5em; color: #ffe39a; margin-bottom: .55em; text-indent: .5em; }
-#filmChapter span { font: 900 clamp(1.25rem, 2.6vw, 2.5rem)/1.05 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #f4fdff; text-shadow: 0 2px 24px #000, 0 0 60px #000; }
+    .e #s {
+      font-size: 1.1em;
+      letter-spacing: 0;
+      text-transform: none;
+    }
 
-/* subtitles */
-#filmSub {
-  position: absolute; left: 50%; bottom: calc(8.5vh + 7.5vh); z-index: 12; margin: 0; width: min(90vw, 1000px);
-  transform: translateX(-50%); text-align: center; font: 500 clamp(.95rem, 1.45vw, 1.42rem)/1.52 system-ui, sans-serif;
-  letter-spacing: .015em; color: #fbfeff; text-shadow: 0 2px 14px #000f, 0 0 30px #000c, 0 1px 2px #000;
-  opacity: 0; transition: opacity .45s ease, color .6s ease;
-}
-#filmSub.on { opacity: 1; }
-#filmSub.gold { color: #ffe8ae; text-shadow: 0 2px 18px #2a1500f2, 0 0 34px #ffb34766, 0 0 3px #ffd78a; }
+    /* buttons */
+    button,
+    a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .6em;
+      padding: .8em 1.4em;
+      border: 0;
+      border-radius: .5em;
+      background: #fff;
+      box-shadow: inset 0 -.2em #0003, 0 .3em 1em #0009;
+      font: 800 1em/1.2 system-ui, sans-serif;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: #03222d;
+      cursor: pointer;
+      transition: transform .12s, filter .12s;
+    }
 
-/* nine quiet tides: nine rings */
-#filmRings { position: absolute; left: 50%; top: 55%; width: 0; height: 0; z-index: 4; opacity: 0; transition: opacity 2.4s ease; pointer-events: none; }
-#film[data-g=tides] #filmRings { opacity: .85; }
-#filmRings i {
-  position: absolute; left: 0; top: 0; width: 66vmin; height: 66vmin; margin: -33vmin 0 0 -33vmin; border-radius: 50%;
-  border: 1px solid #cfaeff; opacity: 0; animation: tide 7.4s linear infinite;
-}
-#filmRings i:nth-child(2) { animation-delay: .82s; }
-#filmRings i:nth-child(3) { animation-delay: 1.64s; }
-#filmRings i:nth-child(4) { animation-delay: 2.46s; }
-#filmRings i:nth-child(5) { animation-delay: 3.28s; }
-#filmRings i:nth-child(6) { animation-delay: 4.1s; }
-#filmRings i:nth-child(7) { animation-delay: 4.92s; }
-#filmRings i:nth-child(8) { animation-delay: 5.74s; }
-#filmRings i:nth-child(9) { animation-delay: 6.56s; }
-@keyframes tide {
-  0% { transform: scale(.05); opacity: 0; }
-  10% { opacity: .5; }
-  100% { transform: scale(1.45); opacity: 0; }
-}
+    button:hover,
+    a:hover {
+      transform: translateY(-.12em);
+      filter: brightness(1.15);
+    }
 
-/* transport controls (auto-hide when the mouse rests) */
-#filmCtrls {
-  position: absolute; left: 50%; bottom: calc(8.5vh + 2.2vh); transform: translateX(-50%); z-index: 24;
-  width: min(92vw, 1080px); display: flex; align-items: center; gap: clamp(.35rem, .7vw, .8rem); padding: .5em .7em;
-  border-radius: 3em; background: #021019b8; box-shadow: 0 0 0 1px #7ff3ff2b, 0 1.2em 3em #0009;
-  opacity: 0; transition: opacity .45s ease; pointer-events: none;
-}
-#film.ui #filmCtrls { opacity: 1; pointer-events: auto; }
-#film button {
-  border: 0; border-radius: 2em; padding: .7em 1.05em; background: #ffffff12; color: #eafcff;
-  font: 800 clamp(9px, .6vw + .4vh, 13px)/1 system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase;
-  cursor: pointer; white-space: nowrap; transition: background .15s, transform .12s;
-}
-#filmHud button, #film.ui #filmCtrls button, #film.end button { pointer-events: auto; }
-#film button:hover { background: #7ff3ff30; }
-#film button:active { transform: scale(.96); }
-#filmTrack { position: relative; flex: 1; height: 1.5em; cursor: pointer; display: flex; align-items: center; touch-action: none; }
-#filmTrack::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; border-radius: 3px; background: #ffffff26; }
-#filmProg { position: relative; width: 100%; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #38ddf8, #ffe48a); transform: scaleX(0); transform-origin: 0 50%; }
-#filmProg::after { content: ''; position: absolute; right: 0; top: 50%; width: .7em; height: .7em; border-radius: 50%; background: #fff; transform: translate(50%, -50%); box-shadow: 0 0 12px #9ff6ff; }
-#filmPos { font: 700 clamp(9px, .6vw + .4vh, 12px)/1 ui-monospace, monospace; letter-spacing: .1em; color: #a8dcea; min-width: 4.2em; text-align: right; }
+    button:active,
+    a:active {
+      transform: translateY(.1em);
+      filter: brightness(.9);
+    }
 
-/* end card */
-#filmEnd {
-  position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 1.1em;
-  text-align: center; padding: 0 5vw; background: radial-gradient(62% 62% at 50% 45%, #02131fdd, #000000f2 74%);
-  opacity: 0; visibility: hidden; transition: opacity 1.2s ease, visibility 1.2s; pointer-events: none;
-}
-#film.end #filmEnd { opacity: 1; visibility: visible; pointer-events: auto; }
-#film.end #filmHud, #film.end #filmCtrls, #film.end #filmSub, #film.end #filmChapter, #film.end #filmTitle { opacity: 0; }
-#film.end #filmChapter { animation: none; }
-#filmEnd .jp { font-size: clamp(.7rem, .95vw, .92rem); letter-spacing: .5em; color: #ffe6a3; text-indent: .5em; }
-#filmEnd h2 { margin: 0; font: 900 clamp(1.9rem, 4.6vw, 4.2rem)/1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #eafeff; text-shadow: 0 0 40px #1ad8f055; }
-#filmEnd p { margin: 0; max-width: 30em; font: 500 clamp(.9rem, 1.25vw, 1.15rem)/1.6 system-ui, sans-serif; color: #ffe8b8; }
-#filmEnd div { display: flex; gap: .8em; flex-wrap: wrap; justify-content: center; margin-top: .6em; }
-#filmEnd button { padding: .95em 1.5em; font-size: clamp(10px, .7vw + .45vh, 14px); }
-#filmAgain { background: linear-gradient(#fff3c4, #ffc247) !important; color: #2b1b00 !important; }
+    :focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 3px;
+    }
 
-@media (max-height: 30em) {
-  #filmSub { bottom: calc(8.5vh + 9vh); }
-  #filmTitle h2 { font-size: clamp(1.6rem, 6vw, 3rem); }
-  #filmCtrls { gap: .3em; }
-  #film button { padding: .55em .6em; }
-}
+    #g {
+      display: grid;
+      gap: min(.85em, 2.2vmin);
+    }
 
-/* ===================== Play the story: the adventure HUD ===================== */
-#quest { position: absolute; inset: 0; z-index: 13; display: none; pointer-events: none; color: #eaffff;
-  font: 700 clamp(11px, .62vw + .42vh, 14px)/1.35 ui-monospace, Consolas, monospace; letter-spacing: .06em; }
-body.q #quest { display: block; }
-body.q #m, body.q #o, body.q #film, body.q #i { display: none !important; }
-#qHud { position: absolute; top: 0; left: 0; right: 0; min-height: 9vh; display: flex; align-items: center; gap: 1.1em;
-  padding: 0 2.2em; background: linear-gradient(#020a10e6, #020a1000); z-index: 2; }
-#qAct { color: #ffe39a; letter-spacing: .2em; white-space: nowrap; text-transform: uppercase; }
-#qObj { flex: 1; color: #e6fbff; font-weight: 600; font-size: 1.04em; letter-spacing: .02em; text-transform: none; text-shadow: 0 2px 12px #000; }
-#qCount { color: #7ff3ff; letter-spacing: .16em; white-space: nowrap; }
-#qHud button { pointer-events: auto; border: 0; border-radius: 2em; padding: .62em .95em; background: #ffffff12; color: #eafcff;
-  font: inherit; letter-spacing: .12em; cursor: pointer; box-shadow: inset 0 0 0 1px #7ff3ff2e; }
-#qHud button:hover { background: #7ff3ff2e; }
-#qProg { position: absolute; top: 9vh; left: 0; right: 0; height: 2px; background: #7ff3ff14; z-index: 2; }
-#qProg i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #14a9c4, #9ff6ff); transition: width .35s ease; }
-#qSub { position: absolute; left: 50%; bottom: 15vh; transform: translateX(-50%); width: min(84vw, 60em); text-align: center;
-  font: 600 clamp(14px, 1.02vw + .6vh, 22px)/1.35 system-ui, sans-serif; letter-spacing: .005em; color: #f2feff;
-  text-shadow: 0 2px 16px #000, 0 0 44px #000; opacity: 0; transition: opacity .4s ease; }
-#qSub.on { opacity: 1; }
-#qSub em { color: #ffe39a; font-style: normal; }
-#qPrompt { position: absolute; left: 50%; bottom: 9.2vh; transform: translate(-50%, 10px); display: flex; align-items: center; gap: .25em;
-  padding: .6em 1em; border-radius: 2em; background: #02141cd9; box-shadow: inset 0 0 0 1px #7ff3ff55, 0 0 2em #7ff3ff22;
-  opacity: 0; transition: opacity .25s, transform .25s; }
-#qPrompt.on { opacity: 1; transform: translate(-50%, 0); }
-#qPrompt b { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; border-radius: .28em; background: #eaffff; color: #02141c; font-size: .92em; }
-#qArrow { position: absolute; width: 3.4em; height: 3.4em; margin: -2.2em 0 0 -1.7em; opacity: 0; transition: opacity .3s; z-index: 4; }
-#qArrow.on { opacity: 1; }
-#qArrow i { display: block; width: 100%; height: 100%; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
-  background: linear-gradient(#fff, #7ff3ff); filter: drop-shadow(0 0 .9em #7ff3ffcc); }
-#qArrow.gold i { background: linear-gradient(#fff, #ffd36a); filter: drop-shadow(0 0 .9em #ffce6acc); }
-#qFoot { position: absolute; right: 2em; bottom: 2.2em; display: flex; gap: .55em; z-index: 3; }
-#qFoot button { pointer-events: auto; border: 0; border-radius: 2em; padding: .7em 1em; background: #ffffff12; color: #eafcff;
-  font: inherit; letter-spacing: .11em; text-transform: uppercase; cursor: pointer; box-shadow: inset 0 0 0 1px #7ff3ff2e; }
-#qFoot button:hover { background: #7ff3ff2e; }
-#qTouch { display: none; }
-body.q.touch #qTouch { display: block; }
-#qStick { position: absolute; left: 3vmin; bottom: 3vmin; width: 30vmin; height: 30vmin; border-radius: 50%;
-  border: 1px solid #7ff3ff44; background: radial-gradient(#7ff3ff12, #0000 68%); pointer-events: auto; touch-action: none; z-index: 6; }
-#qNub { position: absolute; left: 50%; top: 50%; width: 34%; height: 34%; margin: -17% 0 0 -17%; border-radius: 50%;
-  background: #bffcffaa; box-shadow: 0 0 2.4em #7ff3ff88; }
-#qPad { position: absolute; right: 3vmin; bottom: 36vmin; display: grid; gap: 1.2vmin; z-index: 6; }
-#qPad button, #qAct2 { pointer-events: auto; width: 12vmin; height: 12vmin; border-radius: 50%; border: 0;
-  background: #02141ccc; color: #eaffff; font: 800 1.2em system-ui, sans-serif; box-shadow: inset 0 0 0 1px #7ff3ff44; touch-action: none; }
-#qPad button:active, #qAct2:active, #qAct2.on { background: #7ff3ff; color: #02141c; }
-#qAct2 { position: absolute; right: 4vmin; bottom: 20vmin; width: 14vmin; height: 14vmin; font-size: 1.5em; z-index: 6; }
-#qFade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s ease; pointer-events: none; z-index: 20; }
-#qFade.warm { background: #2a0a08; }
-#qPausePanel, #qEnd { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: 1em;
-  background: radial-gradient(80% 80% at 50% 38%, #0b4259e8, #020a12fa 74%); z-index: 22; pointer-events: auto; text-align: center; padding: 2em; }
-body.qp #qPausePanel, body.qe #qEnd { display: grid; }
-#qPausePanel h2, #qEnd h2 { margin: 0; font: 900 clamp(1.8rem, 4vw, 3.4rem)/1 system-ui, sans-serif; letter-spacing: .06em;
-  text-transform: uppercase; color: #0000; background: linear-gradient(#fff 22%, #7ff3ff 62%, #14a9c4); -webkit-background-clip: text; background-clip: text; }
-#qPausePanel p, #qEnd p { margin: 0; max-width: 42em; color: #d8f6ff; font: 600 clamp(12px, .8vw + .5vh, 17px)/1.5 system-ui, sans-serif; }
-#qEnd .jp { color: #ffe39a; letter-spacing: .2em; font: 700 .95em ui-monospace, monospace; }
-#qPausePanel button, #qEnd button { border: 0; border-radius: 2em; padding: .9em 1.4em; background: #ffffff14; color: #eafcff;
-  font: 800 clamp(10px, .7vw + .4vh, 14px)/1 system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase; cursor: pointer; }
-#qPausePanel button:hover, #qEnd button:hover { background: #7ff3ff33; }
-#qEnd .row, #qPausePanel .row { display: flex; flex-wrap: wrap; gap: .7em; justify-content: center; }
-#qEnd .row button:first-child { background: linear-gradient(#b7ffe8, #48d9c2); color: #012a26; }
-#qStats { color: #9fe8f5; font: 600 .9em ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
-@media (max-width: 700px), (max-height: 500px) {
-  #qHud { min-height: 11vh; padding: 0 1em; gap: .6em; }
-  #qAct { font-size: .85em; letter-spacing: .1em; }
-  #qObj { font-size: .88em; }
-  #qSub { bottom: 19vh; width: 92vw; }
-  #qFoot { right: 50%; transform: translateX(50%); bottom: 1em; }
-  #qFoot button { padding: .55em .7em; font-size: .8em; }
-  #qProg { top: 11vh; }
-}
+    #xrOpts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .45em;
+      justify-content: center;
+    }
 
-/* ===================== Tide Run: the playable layer ===================== */
-#playGame { background: linear-gradient(#b7ffe8, #48d9c2); color: #012a26; }
-#filmGame { background: #ffe39a22; color: #ffe8ae; }
-#game {
-  position: absolute; inset: 0; z-index: 14; display: none; overflow: hidden; color: #f2ffff;
-  font: 600 clamp(12px, .72vw + .5vh, 16px)/1.3 system-ui, sans-serif; user-select: none;
-}
-body.game #game { display: block; }
-body.game #film, body.game #o, body.game #i { display: none; }
-#gameCam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; transform: scaleX(-1); }
-body.mr #gameCam { display: block; }
-body.mr canvas { opacity: .16; filter: saturate(.7) blur(.2vmax); }
-body.mr #gameTint { background: radial-gradient(65% 65% at 50% 45%, #02131c33, #02131ce8 76%); }
-#gameTint {
-  position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(75% 70% at 50% 46%, #00101800 30%, #00101888 100%);
-  transition: background .6s;
-}
-#gamePortal {
-  position: absolute; inset: 8vh 6vw; border-radius: min(4vh, 36px); overflow: hidden;
-  box-shadow: 0 0 0 1px #7ff3ff26, 0 2em 6em #000a; display: grid; place-items: center;
-  transition: inset .6s, border-radius .6s, box-shadow .6s, background .6s;
-}
-body.mr #gamePortal { inset: 16vh 18vw; border-radius: 3vh; background: #02131c55; box-shadow: 0 0 0 1px #7ff3ff66, 0 0 4em #19c3d655, 0 2em 6em #000c; backdrop-filter: blur(2px); }
-body.vr #gamePortal { inset: 0; border-radius: 0; box-shadow: none; }
-#gameField {
-  position: absolute; left: 50%; top: 50%; width: min(64vmin, 560px); aspect-ratio: 1; transform: translate(-50%, -50%);
-  touch-action: none; cursor: pointer;
-}
-#gameAura {
-  position: absolute; inset: 6%; border-radius: 50%;
-  background: radial-gradient(circle, #7ff3ff22, #19c3d60a 52%, #0000 70%);
-  border: 1px solid #7ff3ff26; box-shadow: 0 0 4em #19c3d622;
-  transition: background .5s, border-color .5s, box-shadow .5s;
-}
-#gRing {
-  position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; border-radius: 50%;
-  border: clamp(2px, .24vmin, 4px) solid #b6fff8; transform: translate(-50%, -50%) scale(2.55);
-  box-shadow: 0 0 2.2em #4ceee699, inset 0 0 2em #4ceee633; will-change: transform; pointer-events: none;
-}
-#gCore {
-  position: absolute; left: 50%; top: 50%; width: 14%; height: 14%; border-radius: 50%;
-  transform: translate(-50%, -50%); background: radial-gradient(circle, #fff 0 18%, #8dfff3 36%, #19c3d6 62%, #0a4d6600 74%);
-  box-shadow: 0 0 2em #7ff3ffcc, 0 0 5em #19c3d666; pointer-events: none;
-}
-#gRing.hit { animation: ringHit .45s ease-out; }
-@keyframes ringHit { 0% { box-shadow: 0 0 2em #fff, 0 0 6em #fff; } 100% { box-shadow: 0 0 2.2em #4ceee699, inset 0 0 2em #4ceee633; } }
-#gameField.miss { animation: missShake .32s ease; }
-@keyframes missShake { 0%, 100% { translate: 0; } 25% { translate: -10px 0; } 75% { translate: 10px 0; } }
-#gameHud {
-  position: absolute; top: 4%; left: 0; right: 0; display: flex; justify-content: center; gap: clamp(1rem, 4vw, 4rem);
-  font: 800 clamp(14px, 1.3vw, 22px)/1 ui-monospace, Consolas, monospace; letter-spacing: .12em; z-index: 5;
-}
-#gScore { color: #eaffff; text-shadow: 0 0 24px #7ff3ff88; }
-#gCombo { color: #ffe39a; }
-#gLives { color: #ff9fb7; letter-spacing: .3em; }
-#gameTitle { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); text-align: center; z-index: 5; pointer-events: none; transition: opacity .5s; }
-#gameTitle small { display: block; font: 700 .72em/1 ui-monospace, monospace; letter-spacing: .4em; color: #ffe39a; margin-bottom: .8em; text-transform: uppercase; }
-#gameName { display: block; font: 900 clamp(1.4rem, 3.2vw, 3rem)/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 0 30px #000; }
-#gHint { display: block; margin-top: .8em; font: 500 clamp(.68rem, .85vw, .9rem)/1.4 system-ui, sans-serif; letter-spacing: .16em; color: #b9e9f2; text-transform: uppercase; }
-#gameTitle.off { opacity: 0; }
-#gameMotes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.mote {
-  position: absolute; width: .8em; height: .8em; border-radius: 50%; background: #eaffff;
-  box-shadow: 0 0 .8em #7ff3ff, 0 0 2em #19c3d6; opacity: 0; animation: motePop 1.1s ease-out forwards;
-}
-@keyframes motePop {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(.6); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--mx)), calc(-50% + var(--my))) scale(0); }
-}
-#gameBar {
-  position: absolute; left: 50%; bottom: calc(8.5vh + 1.4em); transform: translateX(-50%); z-index: 6;
-  display: flex; gap: .55em; align-items: center; flex-wrap: wrap; justify-content: center; width: min(94vw, 1080px);
-  padding: .55em .7em; border-radius: 3em; background: #021019c4; box-shadow: 0 0 0 1px #7ff3ff26;
-}
-#gameBar button { border: 0; border-radius: 2em; padding: .72em 1.05em; background: #ffffff12; color: #eafcff; font: 800 clamp(9px, .62vw + .42vh, 13px)/1 system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase; cursor: pointer; }
-#gameBar button:hover { background: #7ff3ff30; }
-#gameBar button.on { background: linear-gradient(#b7ffe8, #48d9c2); color: #012a26; }
-#gXRInfo { font: 600 clamp(8px, .55vw + .35vh, 11px)/1.3 ui-monospace, monospace; letter-spacing: .08em; color: #8fc6d2; }
-#gameEndPanel {
-  position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: .9em;
-  text-align: center; padding: 0 5vw; background: radial-gradient(62% 62% at 50% 45%, #02131fdd, #000000f2 76%);
-  opacity: 0; visibility: hidden; transition: opacity .8s, visibility .8s;
-}
-body.gameover #gameEndPanel { opacity: 1; visibility: visible; }
-#gameEndPanel h2 { margin: 0; font: 900 clamp(1.7rem, 4.4vw, 4rem)/1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #eafeff; text-shadow: 0 0 40px #19c3d655; }
-#gameEndPanel p { margin: 0; color: #b9e9f2; letter-spacing: .1em; }
-#gameEndPanel b { color: #ffe39a; font-size: 1.5em; }
-#gameEndPanel div { display: flex; gap: .7em; margin-top: .5em; }
-#gameEndPanel button { border: 0; border-radius: 2em; padding: .9em 1.4em; background: #ffffff14; color: #eafcff; font: 800 clamp(10px, .72vw + .45vh, 14px)/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
-#gameEndPanel button:first-child { background: linear-gradient(#b7ffe8, #48d9c2); color: #012a26; }
-body.vr #gameBar { bottom: 2.2vh; }
-#gameCross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid #7ff3ff; border-radius: 50%; z-index: 7; opacity: 0; pointer-events: none; }
-body.vr #gameCross { opacity: .8; }
-@media (max-height: 30em) {
-  #gameField { width: min(58vmin, 420px); }
-  #gameHud { top: 2%; }
-  #gameTitle { top: 6%; }
-}
-</style>
+    #xrOpts button {
+      flex: 1 1 auto;
+      font-size: .72em;
+      padding: .6em .9em;
+      background: #03131cb3;
+      color: #e8fbff;
+      box-shadow: inset 0 0 0 1px #7ff3ff40;
+    }
+
+    #d {
+      padding: .9em;
+      background: linear-gradient(#9ff6ff, #19c3d6);
+      font-size: 1.3em;
+      box-shadow: inset 0 -.2em #0003, 0 0 2em #19c3d6b3;
+    }
+
+    /* GitHub and Ko-fi: always at the bottom of the menu, in their own colours */
+    #f {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 1.5em;
+      display: flex;
+      justify-content: center;
+      gap: 1em;
+      font-size: .8em;
+    }
+
+    a+a {
+      background: #ff5e5b;
+      color: #fff;
+    }
+
+    svg {
+      width: 1.5em;
+      height: 1.5em;
+      fill: currentColor;
+    }
+
+    /* dark plates under the dive button: detail level, list of controls, touch hint */
+    #q,
+    #k,
+    #h {
+      padding: 1em 1.6em;
+      border-radius: .7em;
+      background: #03131cb3;
+    }
+
+    /* detail level: three buttons in a row, the current one lit */
+    #q {
+      display: flex;
+      align-items: center;
+      gap: .4em;
+      padding: .4em;
+    }
+
+    #q span {
+      flex: 1;
+      color: #7ff3ff;
+    }
+
+    #q button {
+      flex: 1.2;
+      padding: .7em 0;
+      background: none;
+      box-shadow: none;
+      color: #e8fbff;
+    }
+
+    #q button:hover {
+      background: #7ff3ff33;
+    }
+
+    #q .on {
+      background: linear-gradient(#9ff6ff, #19c3d6);
+      box-shadow: inset 0 -.2em #0003;
+      color: #03222d;
+      pointer-events: none;
+    }
+
+    /* list of controls: two groups, key caps right-aligned against their labels */
+    #k {
+      display: flex;
+      justify-content: center;
+      gap: 2em;
+      text-align: left;
+    }
+
+    #k p {
+      display: grid;
+      grid-template-columns: auto auto;
+      align-content: start;
+      align-items: center;
+      gap: .55em .9em;
+    }
+
+    #k p+p {
+      padding-left: 2em;
+      border-left: 2px solid #7ff3ff40;
+    }
+
+    #k i {
+      display: flex;
+      justify-self: end;
+      align-items: center;
+      gap: .25em;
+      font-style: normal;
+    }
+
+    #k b {
+      min-width: 1.1em;
+      padding: .2em .5em;
+      border-radius: .35em;
+      background: #e8fbff;
+      box-shadow: inset 0 -.15em #0004;
+      color: #03222d;
+      text-align: center;
+    }
+
+    #h {
+      display: none;
+    }
+
+    @media (pointer: coarse),
+    (max-height: 30em) {
+      #k {
+        display: none;
+      }
+    }
+
+    @media (pointer: coarse) {
+      #h {
+        display: block;
+      }
+    }
+
+    /* in the scene: a small menu button (hidden while the mouse is captured, Esc does the same) and the stats line */
+    #o {
+      position: absolute;
+      top: .6em;
+      right: .6em;
+      display: none;
+      padding: .3em .6em;
+      background: #03222dd9;
+      box-shadow: inset 0 0 0 2px #7ff3ff, 0 .3em 1em #0009;
+      font-size: 1.3em;
+      color: #e8fbff;
+      opacity: .8;
+    }
+
+    .g #o {
+      display: flex;
+    }
+
+    .p #o {
+      display: none;
+    }
+
+    #i {
+      position: absolute;
+      top: 1em;
+      left: 1.2em;
+      margin: 0;
+      font: .8em/1.6 ui-monospace, Consolas, monospace;
+      white-space: pre-wrap;
+      text-shadow: 0 1px 4px #000;
+      pointer-events: none;
+    }
+
+    /* the story button in the menu */
+    #playStory {
+      background: linear-gradient(#c9fff3, #4fe0c9);
+      color: #012a26;
+      font-size: 1.12em;
+      box-shadow: inset 0 -.2em #0003, 0 0 2.4em #4fe0c966;
+    }
+
+    #storyNote {
+      font-size: .76em;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: #9fe8f5;
+      margin: -.25em 0 .35em;
+    }
+
+    /* the film button in the menu */
+    #playFilm {
+      background: linear-gradient(#fff3c4, #ffc247);
+      color: #2b1b00;
+      font-size: 1.08em;
+      box-shadow: inset 0 -.2em #0002, 0 0 2em #ffc24766;
+    }
+
+    #filmNote {
+      font-size: .72em;
+      letter-spacing: .16em;
+      color: #ffe6a0;
+      text-transform: uppercase;
+    }
+
+    #filmNote b {
+      color: #fff;
+    }
+
+    /* ===================== Nine Quiet Tides — cinematic story mode ===================== */
+    #film {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      display: none;
+      overflow: hidden;
+      pointer-events: none;
+      color: #f7fcff;
+    }
+
+    body.f #film {
+      display: block;
+      pointer-events: auto;
+    }
+
+    body.f #o,
+    body.f #i {
+      display: none;
+    }
+
+    /* 2.39:1-ish theatrical bars */
+    #film .fb {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 0;
+      background: #000;
+      z-index: 20;
+      transition: height .9s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    #film .fbT {
+      top: 0;
+    }
+
+    #film .fbB {
+      bottom: 0;
+    }
+
+    body.f #film .fb {
+      height: 8.5vh;
+    }
+
+    /* per-chapter colour grade, drawn over the WebGPU frame */
+    #filmGrade {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      transition: background 2.2s ease;
+    }
+
+    #film[data-g=lagoon] #filmGrade {
+      background: radial-gradient(120% 90% at 52% 0%, #a8fff51f, #00121c00 55%), linear-gradient(#12e8ff0d, #00101866);
+    }
+
+    #film[data-g=reef] #filmGrade {
+      background: radial-gradient(90% 80% at 70% 25%, #ff7fe32b, #14001e00 60%), linear-gradient(#2a0b3a1a, #00101859);
+    }
+
+    #film[data-g=kelp] #filmGrade {
+      background: radial-gradient(100% 90% at 35% 45%, #ffe46b1c, #00180f00 60%), linear-gradient(#0f2a0d1a, #0010184d);
+    }
+
+    #film[data-g=trench] #filmGrade {
+      background: radial-gradient(85% 70% at 50% 45%, #00101800 18%, #000308e6 100%), linear-gradient(#000a1459, transparent 45%);
+    }
+
+    #film[data-g=abyss] #filmGrade {
+      background: radial-gradient(26% 20% at 52% 62%, #6ffaff2e, #00101800 72%), radial-gradient(90% 75% at 50% 45%, #00101800 15%, #000207f2 100%);
+    }
+
+    #film[data-g=tides] #filmGrade {
+      background: radial-gradient(100% 90% at 50% 55%, #b06bff2e, #00101800 65%), linear-gradient(#12002a33, #0010184d);
+    }
+
+    #film[data-g=dream] #filmGrade {
+      background: radial-gradient(80% 70% at 70% 10%, #ffdc9642, #ffb34700 62%), linear-gradient(#ffb3471f, #00101859);
+    }
+
+    #film[data-g=open] #filmGrade {
+      background: radial-gradient(90% 75% at 64% 0%, #b6fff052, #00101800 58%), linear-gradient(#38e8d91a, #00101840);
+    }
+
+    #film[data-g=mirror] #filmGrade {
+      background: linear-gradient(180deg, #c6fbff3d, #00212e00 46%);
+    }
+
+    #filmVig {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: radial-gradient(ellipse at 50% 48%, #0000 42%, #000611b8 100%);
+    }
+
+    #filmFlash {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* the axolotl spirit is a real lit actor in the abyss now (see shaders.js) */
+
+    /* top bar: chapter + timecode (on the top black bar) */
+    #filmHud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 8.5vh;
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      gap: 1.1em;
+      padding: 0 2.4em;
+      font: 700 clamp(9px, .62vw + .42vh, 14px)/1 ui-monospace, Consolas, monospace;
+      letter-spacing: .19em;
+      text-transform: uppercase;
+      color: #cfefff;
+      opacity: .92;
+    }
+
+    #filmHud .no {
+      color: #ffe39a;
+    }
+
+    #filmHud .dot {
+      width: .32em;
+      height: .32em;
+      border-radius: 50%;
+      background: #7ff3ff;
+      box-shadow: 0 0 1em #7ff3ff;
+    }
+
+    #filmTime {
+      margin-left: auto;
+      color: #9fd8e8;
+    }
+
+    #filmExit {
+      margin-left: .6em;
+      padding: .5em .8em;
+    }
+
+    /* big opening title, shown for the first seconds */
+    #filmTitle {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: .75em;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 1.2s ease;
+      pointer-events: none;
+      padding: 0 4vw;
+    }
+
+    #film.intro #filmTitle {
+      opacity: 1;
+    }
+
+    #filmTitle .jp {
+      font-size: clamp(.7rem, 1vw, .95rem);
+      letter-spacing: .52em;
+      color: #ffe6a3;
+      text-indent: .52em;
+    }
+
+    #filmTitle h2 {
+      margin: 0;
+      font: 900 clamp(2rem, 5.4vw, 5rem)/.95 system-ui, sans-serif;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: #0000;
+      background: linear-gradient(#fff 18%, #b9fbff 58%, #3ed3ec);
+      -webkit-background-clip: text;
+      background-clip: text;
+      filter: drop-shadow(0 .06em .3em #000d);
+    }
+
+    #filmTitle .tag {
+      font: 500 clamp(.72rem, 1.05vw, .98rem)/1.5 system-ui, sans-serif;
+      letter-spacing: .14em;
+      color: #d9f6ff;
+      text-transform: uppercase;
+      opacity: .8;
+    }
+
+    /* chapter card on each cut */
+    #filmChapter {
+      position: absolute;
+      left: 50%;
+      top: 27%;
+      z-index: 8;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      opacity: 0;
+      padding: 0 5vw;
+    }
+
+    #filmChapter.on {
+      animation: chap 4.2s ease forwards;
+    }
+
+    @keyframes chap {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -46%);
+        letter-spacing: .5em;
+      }
+
+      16% {
+        opacity: 1;
+        transform: translate(-50%, -50%);
+        letter-spacing: .16em;
+      }
+
+      72% {
+        opacity: 1;
+      }
+
+      100% {
+        opacity: 0;
+      }
+    }
+
+    #filmChapter b {
+      display: block;
+      font: 800 clamp(.7rem, .9vw, .9rem)/1 ui-monospace, monospace;
+      letter-spacing: .5em;
+      color: #ffe39a;
+      margin-bottom: .55em;
+      text-indent: .5em;
+    }
+
+    #filmChapter span {
+      font: 900 clamp(1.25rem, 2.6vw, 2.5rem)/1.05 system-ui, sans-serif;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      color: #f4fdff;
+      text-shadow: 0 2px 24px #000, 0 0 60px #000;
+    }
+
+    /* subtitles */
+    #filmSub {
+      position: absolute;
+      left: 50%;
+      bottom: calc(8.5vh + 7.5vh);
+      z-index: 12;
+      margin: 0;
+      width: min(90vw, 1000px);
+      transform: translateX(-50%);
+      text-align: center;
+      font: 500 clamp(.95rem, 1.45vw, 1.42rem)/1.52 system-ui, sans-serif;
+      letter-spacing: .015em;
+      color: #fbfeff;
+      text-shadow: 0 2px 14px #000f, 0 0 30px #000c, 0 1px 2px #000;
+      opacity: 0;
+      transition: opacity .45s ease, color .6s ease;
+    }
+
+    #filmSub.on {
+      opacity: 1;
+    }
+
+    #filmSub.gold {
+      color: #ffe8ae;
+      text-shadow: 0 2px 18px #2a1500f2, 0 0 34px #ffb34766, 0 0 3px #ffd78a;
+    }
+
+    /* nine quiet tides: nine rings */
+    #filmRings {
+      position: absolute;
+      left: 50%;
+      top: 55%;
+      width: 0;
+      height: 0;
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 2.4s ease;
+      pointer-events: none;
+    }
+
+    #film[data-g=tides] #filmRings {
+      opacity: .85;
+    }
+
+    #filmRings i {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 66vmin;
+      height: 66vmin;
+      margin: -33vmin 0 0 -33vmin;
+      border-radius: 50%;
+      border: 1px solid #cfaeff;
+      opacity: 0;
+      animation: tide 7.4s linear infinite;
+    }
+
+    #filmRings i:nth-child(2) {
+      animation-delay: .82s;
+    }
+
+    #filmRings i:nth-child(3) {
+      animation-delay: 1.64s;
+    }
+
+    #filmRings i:nth-child(4) {
+      animation-delay: 2.46s;
+    }
+
+    #filmRings i:nth-child(5) {
+      animation-delay: 3.28s;
+    }
+
+    #filmRings i:nth-child(6) {
+      animation-delay: 4.1s;
+    }
+
+    #filmRings i:nth-child(7) {
+      animation-delay: 4.92s;
+    }
+
+    #filmRings i:nth-child(8) {
+      animation-delay: 5.74s;
+    }
+
+    #filmRings i:nth-child(9) {
+      animation-delay: 6.56s;
+    }
+
+    @keyframes tide {
+      0% {
+        transform: scale(.05);
+        opacity: 0;
+      }
+
+      10% {
+        opacity: .5;
+      }
+
+      100% {
+        transform: scale(1.45);
+        opacity: 0;
+      }
+    }
+
+    /* transport controls (auto-hide when the mouse rests) */
+    #filmCtrls {
+      position: absolute;
+      left: 50%;
+      bottom: calc(8.5vh + 2.2vh);
+      transform: translateX(-50%);
+      z-index: 24;
+      width: min(92vw, 1080px);
+      display: flex;
+      align-items: center;
+      gap: clamp(.35rem, .7vw, .8rem);
+      padding: .5em .7em;
+      border-radius: 3em;
+      background: #021019b8;
+      box-shadow: 0 0 0 1px #7ff3ff2b, 0 1.2em 3em #0009;
+      opacity: 0;
+      transition: opacity .45s ease;
+      pointer-events: none;
+    }
+
+    #film.ui #filmCtrls {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #film button {
+      border: 0;
+      border-radius: 2em;
+      padding: .7em 1.05em;
+      background: #ffffff12;
+      color: #eafcff;
+      font: 800 clamp(9px, .6vw + .4vh, 13px)/1 system-ui, sans-serif;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s, transform .12s;
+    }
+
+    #filmHud button,
+    #film.ui #filmCtrls button,
+    #film.end button {
+      pointer-events: auto;
+    }
+
+    #film button:hover {
+      background: #7ff3ff30;
+    }
+
+    #film button:active {
+      transform: scale(.96);
+    }
+
+    #filmTrack {
+      position: relative;
+      flex: 1;
+      height: 1.5em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      touch-action: none;
+    }
+
+    #filmTrack::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-radius: 3px;
+      background: #ffffff26;
+    }
+
+    #filmProg {
+      position: relative;
+      width: 100%;
+      height: 3px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #38ddf8, #ffe48a);
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+    }
+
+    #filmProg::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 50%;
+      width: .7em;
+      height: .7em;
+      border-radius: 50%;
+      background: #fff;
+      transform: translate(50%, -50%);
+      box-shadow: 0 0 12px #9ff6ff;
+    }
+
+    #filmPos {
+      font: 700 clamp(9px, .6vw + .4vh, 12px)/1 ui-monospace, monospace;
+      letter-spacing: .1em;
+      color: #a8dcea;
+      min-width: 4.2em;
+      text-align: right;
+    }
+
+    /* end card */
+    #filmEnd {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 1.1em;
+      text-align: center;
+      padding: 0 5vw;
+      background: radial-gradient(62% 62% at 50% 45%, #02131fdd, #000000f2 74%);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 1.2s ease, visibility 1.2s;
+      pointer-events: none;
+    }
+
+    #film.end #filmEnd {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    #film.end #filmHud,
+    #film.end #filmCtrls,
+    #film.end #filmSub,
+    #film.end #filmChapter,
+    #film.end #filmTitle {
+      opacity: 0;
+    }
+
+    #film.end #filmChapter {
+      animation: none;
+    }
+
+    #filmEnd .jp {
+      font-size: clamp(.7rem, .95vw, .92rem);
+      letter-spacing: .5em;
+      color: #ffe6a3;
+      text-indent: .5em;
+    }
+
+    #filmEnd h2 {
+      margin: 0;
+      font: 900 clamp(1.9rem, 4.6vw, 4.2rem)/1 system-ui, sans-serif;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: #eafeff;
+      text-shadow: 0 0 40px #1ad8f055;
+    }
+
+    #filmEnd p {
+      margin: 0;
+      max-width: 30em;
+      font: 500 clamp(.9rem, 1.25vw, 1.15rem)/1.6 system-ui, sans-serif;
+      color: #ffe8b8;
+    }
+
+    #filmEnd div {
+      display: flex;
+      gap: .8em;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: .6em;
+    }
+
+    #filmEnd button {
+      padding: .95em 1.5em;
+      font-size: clamp(10px, .7vw + .45vh, 14px);
+    }
+
+    #filmAgain {
+      background: linear-gradient(#fff3c4, #ffc247) !important;
+      color: #2b1b00 !important;
+    }
+
+    @media (max-height: 30em) {
+      #filmSub {
+        bottom: calc(8.5vh + 9vh);
+      }
+
+      #filmTitle h2 {
+        font-size: clamp(1.6rem, 6vw, 3rem);
+      }
+
+      #filmCtrls {
+        gap: .3em;
+      }
+
+      #film button {
+        padding: .55em .6em;
+      }
+    }
+
+    /* ===================== Play the story: the adventure HUD ===================== */
+    #quest {
+      position: absolute;
+      inset: 0;
+      z-index: 13;
+      display: none;
+      pointer-events: none;
+      color: #eaffff;
+      font: 700 clamp(11px, .62vw + .42vh, 14px)/1.35 ui-monospace, Consolas, monospace;
+      letter-spacing: .06em;
+    }
+
+    body.q #quest {
+      display: block;
+    }
+
+    body.q #m,
+    body.q #o,
+    body.q #film,
+    body.q #i {
+      display: none !important;
+    }
+
+    #qHud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      min-height: 9vh;
+      display: flex;
+      align-items: center;
+      gap: 1.1em;
+      padding: 0 2.2em;
+      background: linear-gradient(#020a10e6, #020a1000);
+      z-index: 2;
+    }
+
+    #qAct {
+      color: #ffe39a;
+      letter-spacing: .2em;
+      white-space: nowrap;
+      text-transform: uppercase;
+    }
+
+    #qObj {
+      flex: 1;
+      color: #e6fbff;
+      font-weight: 600;
+      font-size: 1.04em;
+      letter-spacing: .02em;
+      text-transform: none;
+      text-shadow: 0 2px 12px #000;
+    }
+
+    #qCount {
+      color: #7ff3ff;
+      letter-spacing: .16em;
+      white-space: nowrap;
+    }
+
+    #qHud button {
+      pointer-events: auto;
+      border: 0;
+      border-radius: 2em;
+      padding: .62em .95em;
+      background: #ffffff12;
+      color: #eafcff;
+      font: inherit;
+      letter-spacing: .12em;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px #7ff3ff2e;
+    }
+
+    #qHud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      min-height: 5vh;
+      display: flex;
+      align-items: center;
+      gap: 1.1em;
+      padding: .6em 1.4em;
+      background: none;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #qAct,
+    #qObj,
+    #qCount,
+    #qProg,
+    #qSub,
+    #qPrompt,
+    #qArrow {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #qHud button {
+      pointer-events: auto;
+      margin-left: auto;
+      border: 0;
+      border-radius: 2em;
+      padding: .62em .95em;
+      background: #02141ca8;
+      color: #eafcff;
+      font: inherit;
+      letter-spacing: .12em;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px #7ff3ff3a;
+    }
+
+    #qHud button:hover {
+      background: #7ff3ff2e;
+    }
+
+    #qProg {
+      position: absolute;
+      top: 9vh;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #7ff3ff14;
+      z-index: 2;
+    }
+
+    #qProg i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, #14a9c4, #9ff6ff);
+      transition: width .35s ease;
+    }
+
+    #qSub {
+      position: absolute;
+      left: 50%;
+      bottom: 15vh;
+      transform: translateX(-50%);
+      width: min(84vw, 60em);
+      text-align: center;
+      font: 600 clamp(14px, 1.02vw + .6vh, 22px)/1.35 system-ui, sans-serif;
+      letter-spacing: .005em;
+      color: #f2feff;
+      text-shadow: 0 2px 16px #000, 0 0 44px #000;
+      opacity: 0;
+      transition: opacity .4s ease;
+    }
+
+    #qSub.on {
+      opacity: 1;
+    }
+
+    #qSub em {
+      color: #ffe39a;
+      font-style: normal;
+    }
+
+    #qPrompt {
+      position: absolute;
+      left: 50%;
+      bottom: 9.2vh;
+      transform: translate(-50%, 10px);
+      display: flex;
+      align-items: center;
+      gap: .25em;
+      padding: .6em 1em;
+      border-radius: 2em;
+      background: #02141cd9;
+      box-shadow: inset 0 0 0 1px #7ff3ff55, 0 0 2em #7ff3ff22;
+      opacity: 0;
+      transition: opacity .25s, transform .25s;
+    }
+
+    #qPrompt.on {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #qPrompt b {
+      display: inline-grid;
+      place-items: center;
+      min-width: 1.7em;
+      height: 1.7em;
+      border-radius: .28em;
+      background: #eaffff;
+      color: #02141c;
+      font-size: .92em;
+    }
+
+    #qArrow {
+      position: absolute;
+      width: 3.4em;
+      height: 3.4em;
+      margin: -2.2em 0 0 -1.7em;
+      opacity: 0;
+      transition: opacity .3s;
+      z-index: 4;
+    }
+
+    #qArrow.on {
+      opacity: 1;
+    }
+
+    #qArrow i {
+      display: block;
+      width: 100%;
+      height: 100%;
+      clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+      background: linear-gradient(#fff, #7ff3ff);
+      filter: drop-shadow(0 0 .9em #7ff3ffcc);
+    }
+
+    #qArrow.gold i {
+      background: linear-gradient(#fff, #ffd36a);
+      filter: drop-shadow(0 0 .9em #ffce6acc);
+    }
+
+    #qProg i {
+      display: block;
+      height: 100%;
+      width: 0;
+    }
+
+    #qFoot {
+      position: absolute;
+      right: 2em;
+      bottom: 2.2em;
+      display: flex;
+      gap: .55em;
+      z-index: 3;
+    }
+
+    #qFoot button {
+      pointer-events: auto;
+      border: 0;
+      border-radius: 2em;
+      padding: .7em 1em;
+      background: #ffffff12;
+      color: #eafcff;
+      font: inherit;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px #7ff3ff2e;
+    }
+
+    #qFoot button:hover {
+      background: #7ff3ff2e;
+    }
+
+    #qTouch {
+      display: none;
+    }
+
+    body.q.touch #qTouch {
+      display: block;
+    }
+
+    #qStick {
+      position: absolute;
+      left: 3vmin;
+      bottom: 3vmin;
+      width: 30vmin;
+      height: 30vmin;
+      border-radius: 50%;
+      border: 1px solid #7ff3ff44;
+      background: radial-gradient(#7ff3ff12, #0000 68%);
+      pointer-events: auto;
+      touch-action: none;
+      z-index: 6;
+    }
+
+    #qNub {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 34%;
+      height: 34%;
+      margin: -17% 0 0 -17%;
+      border-radius: 50%;
+      background: #bffcffaa;
+      box-shadow: 0 0 2.4em #7ff3ff88;
+    }
+
+    #qPad {
+      position: absolute;
+      right: 3vmin;
+      bottom: 36vmin;
+      display: grid;
+      gap: 1.2vmin;
+      z-index: 6;
+    }
+
+    #qPad button,
+    #qAct2 {
+      pointer-events: auto;
+      width: 12vmin;
+      height: 12vmin;
+      border-radius: 50%;
+      border: 0;
+      background: #02141ccc;
+      color: #eaffff;
+      font: 800 1.2em system-ui, sans-serif;
+      box-shadow: inset 0 0 0 1px #7ff3ff44;
+      touch-action: none;
+    }
+
+    #qPad button:active,
+    #qAct2:active,
+    #qAct2.on {
+      background: #7ff3ff;
+      color: #02141c;
+    }
+
+    #qAct2 {
+      position: absolute;
+      right: 4vmin;
+      bottom: 20vmin;
+      width: 14vmin;
+      height: 14vmin;
+      font-size: 1.5em;
+      z-index: 6;
+    }
+
+    #qFade {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      transition: opacity .5s ease;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    #qFade.warm {
+      background: #2a0a08;
+    }
+
+    #qPausePanel,
+    #qEnd {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-content: center;
+      justify-items: center;
+      gap: 1em;
+      background: radial-gradient(80% 80% at 50% 38%, #0b4259e8, #020a12fa 74%);
+      z-index: 22;
+      pointer-events: auto;
+      text-align: center;
+      padding: 2em;
+    }
+
+    body.qp #qPausePanel,
+    body.qe #qEnd {
+      display: grid;
+    }
+
+    #qPausePanel h2,
+    #qEnd h2 {
+      margin: 0;
+      font: 900 clamp(1.8rem, 4vw, 3.4rem)/1 system-ui, sans-serif;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: #0000;
+      background: linear-gradient(#fff 22%, #7ff3ff 62%, #14a9c4);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+
+    #qPausePanel p,
+    #qEnd p {
+      margin: 0;
+      max-width: 42em;
+      color: #d8f6ff;
+      font: 600 clamp(12px, .8vw + .5vh, 17px)/1.5 system-ui, sans-serif;
+    }
+
+    #qEnd .jp {
+      color: #ffe39a;
+      letter-spacing: .2em;
+      font: 700 .95em ui-monospace, monospace;
+    }
+
+    #qPausePanel button,
+    #qEnd button {
+      border: 0;
+      border-radius: 2em;
+      padding: .9em 1.4em;
+      background: #ffffff14;
+      color: #eafcff;
+      font: 800 clamp(10px, .7vw + .4vh, 14px)/1 system-ui, sans-serif;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    #qPausePanel button:hover,
+    #qEnd button:hover {
+      background: #7ff3ff33;
+    }
+
+    #qEnd .row,
+    #qPausePanel .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .7em;
+      justify-content: center;
+    }
+
+    #qEnd .row button:first-child {
+      background: linear-gradient(#b7ffe8, #48d9c2);
+      color: #012a26;
+    }
+
+    #qStats {
+      color: #9fe8f5;
+      font: 600 .9em ui-monospace, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 700px),
+    (max-height: 500px) {
+      #qHud {
+        min-height: 11vh;
+        padding: 0 1em;
+        gap: .6em;
+      }
+
+      #qAct {
+        font-size: .85em;
+        letter-spacing: .1em;
+      }
+
+      #qObj {
+        font-size: .88em;
+      }
+
+      #qSub {
+        bottom: 19vh;
+        width: 92vw;
+      }
+
+      #qFoot {
+        right: 50%;
+        transform: translateX(50%);
+        bottom: 1em;
+      }
+
+      #qFoot button {
+        padding: .55em .7em;
+        font-size: .8em;
+      }
+
+      #qProg {
+        top: 11vh;
+      }
+    }
+
+    /* ===================== Tide Run: the playable layer ===================== */
+    #playGame {
+      background: linear-gradient(#b7ffe8, #48d9c2);
+      color: #012a26;
+    }
+
+    #filmGame {
+      background: #ffe39a22;
+      color: #ffe8ae;
+    }
+
+    #game {
+      position: absolute;
+      inset: 0;
+      z-index: 14;
+      display: none;
+      overflow: hidden;
+      color: #f2ffff;
+      font: 600 clamp(12px, .72vw + .5vh, 16px)/1.3 system-ui, sans-serif;
+      user-select: none;
+    }
+
+    body.game #game {
+      display: block;
+    }
+
+    body.game #film,
+    body.game #o,
+    body.game #i {
+      display: none;
+    }
+
+    #gameCam {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      transform: scaleX(-1);
+    }
+
+    body.mr #gameCam {
+      display: block;
+    }
+
+    body.mr canvas {
+      opacity: .16;
+      filter: saturate(.7) blur(.2vmax);
+    }
+
+    body.mr #gameTint {
+      background: radial-gradient(65% 65% at 50% 45%, #02131c33, #02131ce8 76%);
+    }
+
+    #gameTint {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(75% 70% at 50% 46%, #00101800 30%, #00101888 100%);
+      transition: background .6s;
+    }
+
+    #gamePortal {
+      position: absolute;
+      inset: 8vh 6vw;
+      border-radius: min(4vh, 36px);
+      overflow: hidden;
+      box-shadow: 0 0 0 1px #7ff3ff26, 0 2em 6em #000a;
+      display: grid;
+      place-items: center;
+      transition: inset .6s, border-radius .6s, box-shadow .6s, background .6s;
+    }
+
+    body.mr #gamePortal {
+      inset: 16vh 18vw;
+      border-radius: 3vh;
+      background: #02131c55;
+      box-shadow: 0 0 0 1px #7ff3ff66, 0 0 4em #19c3d655, 0 2em 6em #000c;
+      backdrop-filter: blur(2px);
+    }
+
+    body.vr #gamePortal {
+      inset: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    #gameField {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: min(64vmin, 560px);
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    #gameAura {
+      position: absolute;
+      inset: 6%;
+      border-radius: 50%;
+      background: radial-gradient(circle, #7ff3ff22, #19c3d60a 52%, #0000 70%);
+      border: 1px solid #7ff3ff26;
+      box-shadow: 0 0 4em #19c3d622;
+      transition: background .5s, border-color .5s, box-shadow .5s;
+    }
+
+    #gRing {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: clamp(2px, .24vmin, 4px) solid #b6fff8;
+      transform: translate(-50%, -50%) scale(2.55);
+      box-shadow: 0 0 2.2em #4ceee699, inset 0 0 2em #4ceee633;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    #gCore {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 14%;
+      height: 14%;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, #fff 0 18%, #8dfff3 36%, #19c3d6 62%, #0a4d6600 74%);
+      box-shadow: 0 0 2em #7ff3ffcc, 0 0 5em #19c3d666;
+      pointer-events: none;
+    }
+
+    #gRing.hit {
+      animation: ringHit .45s ease-out;
+    }
+
+    @keyframes ringHit {
+      0% {
+        box-shadow: 0 0 2em #fff, 0 0 6em #fff;
+      }
+
+      100% {
+        box-shadow: 0 0 2.2em #4ceee699, inset 0 0 2em #4ceee633;
+      }
+    }
+
+    #gameField.miss {
+      animation: missShake .32s ease;
+    }
+
+    @keyframes missShake {
+
+      0%,
+      100% {
+        translate: 0;
+      }
+
+      25% {
+        translate: -10px 0;
+      }
+
+      75% {
+        translate: 10px 0;
+      }
+    }
+
+    #gameHud {
+      position: absolute;
+      top: 4%;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: clamp(1rem, 4vw, 4rem);
+      font: 800 clamp(14px, 1.3vw, 22px)/1 ui-monospace, Consolas, monospace;
+      letter-spacing: .12em;
+      z-index: 5;
+    }
+
+    #gScore {
+      color: #eaffff;
+      text-shadow: 0 0 24px #7ff3ff88;
+    }
+
+    #gCombo {
+      color: #ffe39a;
+    }
+
+    #gLives {
+      color: #ff9fb7;
+      letter-spacing: .3em;
+    }
+
+    #gameTitle {
+      position: absolute;
+      top: 12%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 5;
+      pointer-events: none;
+      transition: opacity .5s;
+    }
+
+    #gameTitle small {
+      display: block;
+      font: 700 .72em/1 ui-monospace, monospace;
+      letter-spacing: .4em;
+      color: #ffe39a;
+      margin-bottom: .8em;
+      text-transform: uppercase;
+    }
+
+    #gameName {
+      display: block;
+      font: 900 clamp(1.4rem, 3.2vw, 3rem)/1 system-ui, sans-serif;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      text-shadow: 0 0 30px #000;
+    }
+
+    #gHint {
+      display: block;
+      margin-top: .8em;
+      font: 500 clamp(.68rem, .85vw, .9rem)/1.4 system-ui, sans-serif;
+      letter-spacing: .16em;
+      color: #b9e9f2;
+      text-transform: uppercase;
+    }
+
+    #gameTitle.off {
+      opacity: 0;
+    }
+
+    #gameMotes {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .mote {
+      position: absolute;
+      width: .8em;
+      height: .8em;
+      border-radius: 50%;
+      background: #eaffff;
+      box-shadow: 0 0 .8em #7ff3ff, 0 0 2em #19c3d6;
+      opacity: 0;
+      animation: motePop 1.1s ease-out forwards;
+    }
+
+    @keyframes motePop {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(.6);
+      }
+
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--mx)), calc(-50% + var(--my))) scale(0);
+      }
+    }
+
+    #gameBar {
+      position: absolute;
+      left: 50%;
+      bottom: calc(8.5vh + 1.4em);
+      transform: translateX(-50%);
+      z-index: 6;
+      display: flex;
+      gap: .55em;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: min(94vw, 1080px);
+      padding: .55em .7em;
+      border-radius: 3em;
+      background: #021019c4;
+      box-shadow: 0 0 0 1px #7ff3ff26;
+    }
+
+    #gameBar button {
+      border: 0;
+      border-radius: 2em;
+      padding: .72em 1.05em;
+      background: #ffffff12;
+      color: #eafcff;
+      font: 800 clamp(9px, .62vw + .42vh, 13px)/1 system-ui, sans-serif;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    #gameBar button:hover {
+      background: #7ff3ff30;
+    }
+
+    #gameBar button.on {
+      background: linear-gradient(#b7ffe8, #48d9c2);
+      color: #012a26;
+    }
+
+    #gXRInfo {
+      font: 600 clamp(8px, .55vw + .35vh, 11px)/1.3 ui-monospace, monospace;
+      letter-spacing: .08em;
+      color: #8fc6d2;
+    }
+
+    #gameEndPanel {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: .9em;
+      text-align: center;
+      padding: 0 5vw;
+      background: radial-gradient(62% 62% at 50% 45%, #02131fdd, #000000f2 76%);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .8s, visibility .8s;
+    }
+
+    body.gameover #gameEndPanel {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    #gameEndPanel h2 {
+      margin: 0;
+      font: 900 clamp(1.7rem, 4.4vw, 4rem)/1 system-ui, sans-serif;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: #eafeff;
+      text-shadow: 0 0 40px #19c3d655;
+    }
+
+    #gameEndPanel p {
+      margin: 0;
+      color: #b9e9f2;
+      letter-spacing: .1em;
+    }
+
+    #gameEndPanel b {
+      color: #ffe39a;
+      font-size: 1.5em;
+    }
+
+    #gameEndPanel div {
+      display: flex;
+      gap: .7em;
+      margin-top: .5em;
+    }
+
+    #gameEndPanel button {
+      border: 0;
+      border-radius: 2em;
+      padding: .9em 1.4em;
+      background: #ffffff14;
+      color: #eafcff;
+      font: 800 clamp(10px, .72vw + .45vh, 14px)/1 system-ui, sans-serif;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    #gameEndPanel button:first-child {
+      background: linear-gradient(#b7ffe8, #48d9c2);
+      color: #012a26;
+    }
+
+    body.vr #gameBar {
+      bottom: 2.2vh;
+    }
+
+    #gameCross {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 22px;
+      height: 22px;
+      margin: -11px;
+      border: 2px solid #7ff3ff;
+      border-radius: 50%;
+      z-index: 7;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.vr #gameCross {
+      opacity: .8;
+    }
+
+    @media (max-height: 30em) {
+      #gameField {
+        width: min(58vmin, 420px);
+      }
+
+      #gameHud {
+        top: 2%;
+      }
+
+      #gameTitle {
+        top: 6%;
+      }
+    }
+  </style>
 </head>
+
 <body class=l>
-<canvas id=c></canvas>
-<div id=m>
-  <h1>Abyssal Garden</h1>
-  <div id=a>
-    <div id=l><div id=p><i id=b></i></div><p id=s>Diving…</p><p id=w hidden>Use Google Chrome for optimal experience</p></div>
-    <div id=g>
-      <button id=playStory>▶ Play the story</button>
-      <p id=storyNote>Swim as the ray · 8 tasks · 3D world</p>
-      <button id=playFilm>▶ Play the film</button>
-      <p id=filmNote>Nine scenes · 2:18 · <b>sound on</b></p>
-      <button id=playGame>Tide Run</button>
-      <button id=d>Dive in</button>
-      <button id=vrBtn hidden>Enter VR (WebGPU)</button>
-      <div id=xrOpts>
-        <button id=noReadBtn>No-Readback: OFF</button>
-        <button id=glowBtn>Glow Particles: ON</button>
-        <button id=fovBtn hidden>Foveation: OFF</button>
-        <button id=fpsBtn hidden>Target FPS: 72</button>
+  <canvas id=c></canvas>
+  <div id=m>
+    <h1>Abyssal Garden</h1>
+    <div id=a>
+      <div id=l>
+        <div id=p><i id=b></i></div>
+        <p id=s>Diving…</p>
+        <p id=w hidden>Use Google Chrome for optimal experience</p>
       </div>
-      <p id=q><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p>
-      <div id=k>
-        <p>
-          <i><b>W</b><b>A</b><b>S</b><b>D</b></i>Swim
-          <i><b>Q</b><b>E</b></i>Down / up
-          <i><b>Shift</b></i>Faster
-          <i><b>1</b>–<b>6</b></i>Viewpoints
-        </p>
-        <p>
-          <i><b>Esc</b></i>Menu
-          <i><b>M</b></i>Mute
-          <i><b>H</b></i>Stats
-        </p>
+      <div id=g>
+        <button id=playStory>▶ Play the story</button>
+        <p id=storyNote>Swim as the ray · 8 tasks · 3D world</p>
+        <button id=playFilm>▶ Play the film</button>
+        <p id=filmNote>Nine scenes · 2:18 · <b>sound on</b></p>
+        <button id=playGame>Tide Run</button>
+        <button id=d>Dive in</button>
+        <button id=vrBtn hidden>Enter VR (WebGPU)</button>
+        <div id=xrOpts>
+          <button id=noReadBtn>No-Readback: OFF</button>
+          <button id=glowBtn>Glow Particles: ON</button>
+          <button id=fovBtn hidden>Foveation: OFF</button>
+          <button id=fpsBtn hidden>Target FPS: 72</button>
+        </div>
+        <p id=q><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p>
+        <div id=k>
+          <p>
+            <i><b>W</b><b>A</b><b>S</b><b>D</b></i>Swim
+            <i><b>Q</b><b>E</b></i>Down / up
+            <i><b>Shift</b></i>Faster
+            <i><b>1</b>–<b>6</b></i>Viewpoints
+          </p>
+          <p>
+            <i><b>Esc</b></i>Menu
+            <i><b>M</b></i>Mute
+            <i><b>H</b></i>Stats
+          </p>
+        </div>
+        <p id=h>Hold to swim forward · slide to steer · second finger to go faster</p>
       </div>
-      <p id=h>Hold to swim forward · slide to steer · second finger to go faster</p>
+    </div>
+    <p id=f>
+      <a href=https://github.com/Noniv/abyssal-garden target=_blank><svg viewBox="0 0 16 16">
+          <path
+            d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+        </svg>GitHub</a>
+      <a href=https://ko-fi.com/noniv target=_blank><svg viewBox="0 0 24 24">
+          <path fill-rule=evenodd
+            d="M2 5h16.5a4.5 4.5 0 0 1 0 9H17a6 6 0 0 1-6 5H8a6 6 0 0 1-6-6zM17 8v3h1.5a1.5 1.5 0 0 0 0-3zM9.5 15.5 5.9 12a2.2 2.2 0 0 1 3.6-2.5 2.2 2.2 0 0 1 3.6 2.5z" />
+        </svg>Support</a>
+    </p>
+  </div>
+  <button id=o aria-label=Menu>≡</button>
+  <pre id=i></pre>
+
+  <!-- Play the story: an interactive, task-driven dive through the same garden -->
+  <div id=quest aria-hidden=true>
+    <div id=qHud>
+      <b id=qAct>I · The Sheltered Lagoon</b>
+      <span id=qObj>Explore the lagoon</span>
+      <span id=qCount></span>
+      <button id=qPause title="Pause (Esc)">❚❚</button>
+    </div>
+    <div id=qProg><i id=qBar></i></div>
+    <div id=qSub></div>
+    <div id=qArrow><i></i></div>
+    <div id=qPrompt><b>F</b><span id=qPromptText>Interact</span></div>
+    <div id=qFoot>
+      <button id=qSwitch hidden>Switch</button>
+      <button id=qView>3rd person</button>
+      <button id=qVrButton hidden>VR</button>
+      <button id=qMute>Sound</button>
+    </div>
+    <div id=qTouch>
+      <div id=qStick><i id=qNub></i></div>
+      <div id=qPad><button id=qUp aria-label="Swim up">▲</button><button id=qDown aria-label="Swim down">▼</button>
+      </div>
+      <button id=qAct2 aria-label="Interact">◎</button>
+    </div>
+    <div id=qFade></div>
+    <div id=qPausePanel>
+      <h2>Paused</h2>
+      <p id=qPauseTip>WASD swim · mouse look · Scroll / Pinch zoom · Q / E down / up · Shift faster · F interact · V
+        camera · C switch · Esc pause</p>
+      <div class=row><button id=qResume>Resume</button><button id=qRestart>Restart</button><button
+          id=qQuit>Menu</button></div>
+    </div>
+    <div id=qEnd>
+      <p class=jp>大丈夫よ · Daijoubu yo</p>
+      <h2>The open sea</h2>
+      <p>“It’s okay. I had a good life. I hope you find one too.”</p>
+      <p id=qStats></p>
+      <div class=row><button id=qAgain>Play again</button><button id=qFree>Swim freely</button><button
+          id=qEndMenu>Menu</button></div>
     </div>
   </div>
-  <p id=f>
-    <a href=https://github.com/Noniv/abyssal-garden target=_blank><svg viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
-    <a href=https://ko-fi.com/noniv target=_blank><svg viewBox="0 0 24 24"><path fill-rule=evenodd d="M2 5h16.5a4.5 4.5 0 0 1 0 9H17a6 6 0 0 1-6 5H8a6 6 0 0 1-6-6zM17 8v3h1.5a1.5 1.5 0 0 0 0-3zM9.5 15.5 5.9 12a2.2 2.2 0 0 1 3.6-2.5 2.2 2.2 0 0 1 3.6 2.5z"/></svg>Support</a>
-  </p>
-</div>
-<button id=o aria-label=Menu>≡</button>
-<pre id=i></pre>
 
-<!-- Play the story: an interactive, task-driven dive through the same garden -->
-<div id=quest aria-hidden=true>
-  <div id=qHud>
-    <b id=qAct>I · The Sheltered Lagoon</b>
-    <span id=qObj>Explore the lagoon</span>
-    <span id=qCount></span>
-    <button id=qPause title="Pause (Esc)">❚❚</button>
-  </div>
-  <div id=qProg><i id=qBar></i></div>
-  <div id=qSub></div>
-  <div id=qArrow><i></i></div>
-  <div id=qPrompt><b>F</b><span id=qPromptText>Interact</span></div>
-  <div id=qFoot>
-    <button id=qSwitch hidden>Switch</button>
-    <button id=qView>3rd person</button>
-    <button id=qVrButton hidden>VR</button>
-    <button id=qMute>Sound</button>
-  </div>
-  <div id=qTouch>
-    <div id=qStick><i id=qNub></i></div>
-    <div id=qPad><button id=qUp aria-label="Swim up">▲</button><button id=qDown aria-label="Swim down">▼</button></div>
-    <button id=qAct2 aria-label="Interact">◎</button>
-  </div>
-  <div id=qFade></div>
-  <div id=qPausePanel>
-    <h2>Paused</h2>
-    <p id=qPauseTip>WASD swim · mouse look · Q / E down / up · Shift faster · F interact · V camera · C switch · Esc pause</p>
-    <div class=row><button id=qResume>Resume</button><button id=qRestart>Restart</button><button id=qQuit>Menu</button></div>
-  </div>
-  <div id=qEnd>
-    <p class=jp>大丈夫よ · Daijoubu yo</p>
-    <h2>The open sea</h2>
-    <p>“It’s okay. I had a good life. I hope you find one too.”</p>
-    <p id=qStats></p>
-    <div class=row><button id=qAgain>Play again</button><button id=qFree>Swim freely</button><button id=qEndMenu>Menu</button></div>
-  </div>
-</div>
-
-<!-- Tide Run: a tiny rhythm game played inside each cutscene -->
-<div id="game" aria-hidden="true">
-  <video id="gameCam" playsinline muted></video>
-  <div id="gameTint"></div>
-  <div id="gamePortal">
-    <div id="gameTitle"><small id="gScene">Tide I</small><b id="gName">The Sheltered Lagoon</b><span id="gHint">Tap / Space when the ring meets the light</span></div>
-    <div id="gameField" role="button" aria-label="Tap when the ring closes">
-      <div id="gameAura"></div><div id="gRing"></div><div id="gCore"></div>
+  <!-- Tide Run: a tiny rhythm game played inside each cutscene -->
+  <div id="game" aria-hidden="true">
+    <video id="gameCam" playsinline muted></video>
+    <div id="gameTint"></div>
+    <div id="gamePortal">
+      <div id="gameTitle"><small id="gScene">Tide I</small><b id="gName">The Sheltered Lagoon</b><span id="gHint">Tap /
+          Space when the ring meets the light</span></div>
+      <div id="gameField" role="button" aria-label="Tap when the ring closes">
+        <div id="gameAura"></div>
+        <div id="gRing"></div>
+        <div id="gCore"></div>
+      </div>
+      <div id="gameHud"><b id="gScore">0</b><span id="gCombo">×1</span><span id="gLives">● ● ●</span></div>
+      <div id="gameMotes"></div>
+      <div id="gameEndPanel">
+        <h2 id="gEndTitle">Tide complete</h2>
+        <p id="gStats">0 points</p>
+        <div><button id="gAgain">Again</button><button id="gFilm">Back to film</button><button id="gMenu">Menu</button>
+        </div>
+      </div>
+      <div id="gameCross"></div>
     </div>
-    <div id="gameHud"><b id="gScore">0</b><span id="gCombo">×1</span><span id="gLives">● ● ●</span></div>
-    <div id="gameMotes"></div>
-    <div id="gameEndPanel">
-      <h2 id="gEndTitle">Tide complete</h2>
-      <p id="gStats">0 points</p>
-      <div><button id="gAgain">Again</button><button id="gFilm">Back to film</button><button id="gMenu">Menu</button></div>
+    <div id="gameBar">
+      <button id="gStart">Start</button>
+      <button id="gVR">VR look</button>
+      <button id="gAR">MR camera</button>
+      <button id="gExit">Exit</button>
+      <span id="gXRInfo">checking XR…</span>
     </div>
-    <div id="gameCross"></div>
   </div>
-  <div id="gameBar">
-    <button id="gStart">Start</button>
-    <button id="gVR">VR look</button>
-    <button id="gAR">MR camera</button>
-    <button id="gExit">Exit</button>
-    <span id="gXRInfo">checking XR…</span>
-  </div>
-</div>
 
-<!-- Nine Quiet Tides: the story of story/story.html, staged inside the garden -->
-<div id="film" aria-hidden="true">
-  <div id="filmGrade"></div>
-  <div id="filmVig"></div>
-  <div id="filmFlash"></div>
-  <div id="filmRings"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="fb fbT"></div><div class="fb fbB"></div>
-  <header id="filmHud">
-    <span class="no" id="filmChapNo">I</span>
-    <span class="dot"></span>
-    <span id="filmScene">The Sheltered Lagoon</span>
-    <span id="filmTime">0:00 / 2:18</span>
-    <button id="filmExit" title="Leave the film (Esc)" aria-label="Leave the film">✕</button>
-  </header>
-  <div id="filmTitle">
-    <p class="jp">九つの静かな潮 · 大丈夫よ</p>
-    <h2>Nine Quiet Tides</h2>
-    <p class="tag">A nine-scene dive through the Abyssal Garden</p>
+  <!-- Nine Quiet Tides: the story of story/story.html, staged inside the garden -->
+  <div id="film" aria-hidden="true">
+    <div id="filmGrade"></div>
+    <div id="filmVig"></div>
+    <div id="filmFlash"></div>
+    <div id="filmRings"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="fb fbT"></div>
+    <div class="fb fbB"></div>
+    <header id="filmHud">
+      <span class="no" id="filmChapNo">I</span>
+      <span class="dot"></span>
+      <span id="filmScene">The Sheltered Lagoon</span>
+      <span id="filmTime">0:00 / 2:18</span>
+      <button id="filmExit" title="Leave the film (Esc)" aria-label="Leave the film">✕</button>
+    </header>
+    <div id="filmTitle">
+      <p class="jp">九つの静かな潮 · 大丈夫よ</p>
+      <h2>Nine Quiet Tides</h2>
+      <p class="tag">A nine-scene dive through the Abyssal Garden</p>
+    </div>
+    <div id="filmChapter"><b id="filmChapNum">II</b><span id="filmChapName"></span></div>
+    <p id="filmSub"></p>
+    <div id="filmCtrls">
+      <button id="filmPrev" title="Previous scene (←)">◀◀</button>
+      <button id="filmPlay" title="Pause (Space)">Pause</button>
+      <button id="filmNext" title="Next scene (→)">▶▶</button>
+      <div id="filmTrack" title="Seek"><i id="filmProg"></i></div>
+      <span id="filmPos">0:00</span>
+      <button id="filmGame" title="Play this tide">Tide</button>
+      <button id="filmMute" title="Sound (M)">Sound</button>
+    </div>
+    <div id="filmEnd">
+      <p class="jp">大丈夫よ · Daijoubu yo</p>
+      <h2>The open sea</h2>
+      <p>“I had a good life. I hope you find one too.”</p>
+      <div><button id="filmAgain">Watch again</button><button id="filmSwim">Swim freely</button></div>
+    </div>
   </div>
-  <div id="filmChapter"><b id="filmChapNum">II</b><span id="filmChapName"></span></div>
-  <p id="filmSub"></p>
-  <div id="filmCtrls">
-    <button id="filmPrev" title="Previous scene (←)">◀◀</button>
-    <button id="filmPlay" title="Pause (Space)">Pause</button>
-    <button id="filmNext" title="Next scene (→)">▶▶</button>
-    <div id="filmTrack" title="Seek"><i id="filmProg"></i></div>
-    <span id="filmPos">0:00</span>
-    <button id="filmGame" title="Play this tide">Tide</button>
-    <button id="filmMute" title="Sound (M)">Sound</button>
-  </div>
-  <div id="filmEnd">
-    <p class="jp">大丈夫よ · Daijoubu yo</p>
-    <h2>The open sea</h2>
-    <p>“I had a good life. I hope you find one too.”</p>
-    <div><button id="filmAgain">Watch again</button><button id="filmSwim">Swim freely</button></div>
-  </div>
-</div>
-<script>
-/*SCRIPT*/
-</script>
+  <script>
+    /*SCRIPT*/
+  </script>
 </body>
+
 </html>

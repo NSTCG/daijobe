@@ -294,6 +294,7 @@ STORY = (() => {
     elChapNo.textContent = sc.n;
     chapter(sc, initial || (i === 0 && t < 7.2));
     GRADE.set(sc.gr);
+    setAudioMood(sc.g);
     stageScene(sc, i);
     if (!initial) { cue(sc.notes); flash(); }
   }
@@ -343,6 +344,7 @@ STORY = (() => {
     F[VX] = F[VY] = F[VZ] = 0;
     on = true; playing = true; t = 0; sceneIdx = -1; subIdx = -2; introOn = false; lastUI = -9;
     body.classList.add('f');
+    if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => 0);
     elFilm.classList.remove('end', 'intro');
     elFilm.setAttribute('aria-hidden', 'false');
     elSub.textContent = ''; elSub.classList.remove('on', 'gold');
@@ -363,6 +365,7 @@ STORY = (() => {
     elFilm.setAttribute('aria-hidden', 'true');
     body.classList.remove('f');
     if (CAST) CAST.begin();
+    setAudioMood('calm');
     // back to the free-swim look: no tint, no story lights
     GRADE.fill(0); GRADE[8] = 1; GRADE[10] = 1; GRADE[11] = 1;
     F[VX] = F[VY] = F[VZ] = 0;

@@ -33,16 +33,38 @@ function meshOrb(seg = 16, rows = 9, r = 1) {
   return m.build();
 }
 
-const ACTOR_CAP = [8, 8, 8, 8, 16, 16];
+function meshMantaHand(side) {
+  const m = new Mesh(), NU = 8, M = 10, rings = [];
+  for (let j = 0; j <= NU; j++) {
+    const u = j / NU, x = side * u * 0.24;
+    const zl = 0.14 - 0.14 * u * u, zt = -0.14 - 0.05 * u;
+    const th = 0.017 * (1 - 0.65 * u) + 0.003, ring = [];
+    for (let k = 0; k < M; k++) {
+      const a = k / M * TAU;
+      ring.push(m.v(x, th * sin(a) * (0.65 + 0.35 * cos(a)), mix(zt, zl, 0.5 + 0.5 * cos(a)), side * u));
+    }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NU; j++) for (let k = 0; k < M; k++) {
+    const k2 = (k + 1) % M;
+    if (side > 0) m.quad(rings[j][k], rings[j + 1][k], rings[j + 1][k2], rings[j][k2]);
+    else m.quad(rings[j][k], rings[j][k2], rings[j + 1][k2], rings[j + 1][k]);
+  }
+  // curled front cephalic feeding horn/scoop protruding forward along +z
+  m.tube([[0, -0.004, 0.10], [-side * 0.02, -0.012, 0.18], [-side * 0.045, -0.022, 0.25], [-side * 0.06, -0.032, 0.31]], (k) => 0.022 * (1 - k / 4.2), 6, true);
+  return m.build();
+}
+
+const ACTOR_CAP = [8, 8, 8, 8, 16, 48, 2, 2];
 const actorGeom = [MANTA, HAMMER, ORCA, AXO];
 // the marker meshes live in their own buffers; the animal meshes are ranges of
 // the world's shared mesh buffer
-const markerGeom = [meshRing(), meshOrb()].map((g) => ({ vb: buf(new Uint8Array(g.vb), BU.VERTEX), ib: buf(g.ib, BU.INDEX), ni: g.ib.length }));
-const actorInst = ACTOR_CAP.map((n) => device.createBuffer({ size: n * 48, usage: BU.VERTEX | BU.COPY_DST }));
-const actorData = ACTOR_CAP.map((n) => new Float32Array(n * 12));
-const actorN = [0, 0, 0, 0, 0, 0];
+const markerGeom = [meshRing(), meshOrb(), meshMantaHand(-1), meshMantaHand(1)].map((g) => ({ vb: buf(new Uint8Array(g.vb), BU.VERTEX), ib: buf(g.ib, BU.INDEX), ni: g.ib.length }));
+const actorInst = ACTOR_CAP.map((n) => device.createBuffer({ size: n * 64, usage: BU.VERTEX | BU.COPY_DST }));
+const actorData = ACTOR_CAP.map((n) => new Float32Array(n * 16));
+const actorN = [0, 0, 0, 0, 0, 0, 0, 0];
 
-const ibActor = { arrayStride: 48, stepMode: 'instance', attributes: [VA(2, 0, 'float32x4'), VA(3, 16, 'float32x4'), VA(4, 32, 'float32x4')] };
+const ibActor = { arrayStride: 64, stepMode: 'instance', attributes: [VA(2, 0, 'float32x4'), VA(3, 16, 'float32x4'), VA(4, 32, 'float32x4'), VA(5, 48, 'float32x4')] };
 const mActor = mod(W_ACTOR);
 mActor.getCompilationInfo().then((ci) => { for (const m of ci.messages) console.error('CAST WGSL ' + m.type + ' ' + m.lineNum + ':' + m.linePos + ' ' + m.message); });
 const pActor = scenePipe(mActor, 'vs', 'fs', [vbSolid, ibActor]);
@@ -56,30 +78,31 @@ function ensureActorXR() {
 }
 
 CAST = {
-  begin() { for (let k = 0; k < 6; k++) actorN[k] = 0; },
-  get counts() { return [actorN[0], actorN[1], actorN[2], actorN[3], actorN[4], actorN[5]]; },
-  get data() { return actorData.map((a, k) => Array.from(a.slice(0, actorN[k] * 12))); },
-  // kind: 0 manta, 1 hammerhead, 2 orca, 3 axolotl, 4 ring, 5 mote.
-  // phase is in turns; speed multiplies the swim frequency; glow adds self-light.
-  add(kind, x, y, z, yaw, sc, phase, speed, r, g, b, glow) {
+  begin() { for (let k = 0; k < 8; k++) actorN[k] = 0; },
+  get counts() { return actorN.slice(); },
+  get data() { return actorData.map((a, k) => Array.from(a.slice(0, actorN[k] * 16))); },
+  // kind: 0 manta, 1 hammerhead, 2 orca, 3 axolotl, 4 ring, 5 mote, 6 left hand fin, 7 right hand fin.
+  // phase is in turns; speed multiplies the swim frequency; glow adds self-light; pitch/bank tilt the body.
+  add(kind, x, y, z, yaw, sc, phase, speed, r, g, b, glow, pitch = 0, bank = 0) {
     const n = actorN[kind]; if (n >= ACTOR_CAP[kind]) return;
-    const o = n * 12, d = actorData[kind];
+    const o = n * 16, d = actorData[kind];
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = yaw;
     d[o + 4] = sc; d[o + 5] = phase; d[o + 6] = speed; d[o + 7] = kind;
     d[o + 8] = r; d[o + 9] = g; d[o + 10] = b; d[o + 11] = glow;
+    d[o + 12] = pitch; d[o + 13] = bank; d[o + 14] = 0; d[o + 15] = 0;
     actorN[kind] = n + 1;
   },
   flush() {
-    for (let k = 0; k < 6; k++) { const n = actorN[k]; if (n) Q.writeBuffer(actorInst[k], 0, actorData[k].subarray(0, n * 12)); }
+    for (let k = 0; k < 8; k++) { const n = actorN[k]; if (n) Q.writeBuffer(actorInst[k], 0, actorData[k].subarray(0, n * 16)); }
   },
   draw(r, xr) {
     let any = false;
-    for (let k = 0; k < 6; k++) if (actorN[k]) any = true;
+    for (let k = 0; k < 8; k++) if (actorN[k]) any = true;
     if (!any) return;
     if (xr) ensureActorXR();
     r.setPipeline(xr ? pActorXR : pActor);
     r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 8; k++) {
       const n = actorN[k]; if (!n) continue;
       if (k < 4) {
         const g = actorGeom[k];

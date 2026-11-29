@@ -406,6 +406,7 @@ function makeWorld(D, T, flyPts, POSES) {
     solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles),
     volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas),
     orcas: new Float32Array(orcas), hammerheads: new Float32Array(hammerheads), axolotls: new Float32Array(axolotls),
+    schools: SCH.map((s) => [s[0], s[1], s[2], s[3]]),
     snow,
   };
 }

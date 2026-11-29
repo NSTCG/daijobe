@@ -193,7 +193,7 @@ const S_G = /*wgsl*/`__F16__
 struct G {
   vp: mat4x4f, sm: mat4x4f,
   cam: vec4f, right: vec4f, up: vec4f, fwd: vec4f, sun: vec4f, res: vec4f, mis: vec4f,
-  wcol: vec4f, scol: vec4f, atmo: vec4f, pL0: vec4f, pL1: vec4f, vpo: vec4f, out: vec4f
+  wcol: vec4f, scol: vec4f, atmo: vec4f, pL0: vec4f, pL1: vec4f, vpo: vec4f, out: vec4f, funnel: vec4f
 };
 const SIG = vec3f(.058, .0235, .0195);
 const KD = vec3f(.056, .0245, .0170);
@@ -642,15 +642,30 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let ta = t * i.b.y + i.b.w * 6.3 + (h.x - .5) * (26. / R);
   let ph = i.b.w * 17.;
   let P = i.a.xyz + vec3f(R * cos(ta), 2.2 * sin(3. * ta + ph), R * .6 * sin(ta));
-  let T = normalize(vec3f(-R * sin(ta), 6.6 * cos(3. * ta + ph), R * .6 * cos(ta))) * sign(i.b.y);
-  let S = normalize(cross(vec3f(0., 1., 0.), T)); let Up = cross(T, S);
+  var T = normalize(vec3f(-R * sin(ta), 6.6 * cos(3. * ta + ph), R * .6 * cos(ta))) * sign(i.b.y);
+  var S = normalize(cross(vec3f(0., 1., 0.), T)); var Up = cross(T, S);
   let off = S * ((h.y - .5) * 5. + sin(t * .6 + s * 40.) * .5) + Up * ((h.z - .5) * 3.2 + cos(t * .5 + s * 31.) * .4);
-  let fd = length(P + off - g.cam.xyz);
-  if ((LOW || g.mis.w > 2.5) && (fd > 45. || dot(P + off - g.cam.xyz, g.fwd.xyz) < -3.)) { o.cp = vec4f(0., 0., 2., 1.); return o; }
-  let fsc = select(1., ss(45., 30., fd), LOW || g.mis.w > 2.5);
+  var fp = P + off;
+  var eatSc = 1.;
+  if (g.funnel.w > .02) {
+    let fdv = g.funnel.xyz - fp;
+    let fdd = length(fdv);
+    let pull = g.funnel.w * ss(8., .8, fdd);
+    if (pull > .001) {
+      let sw = normalize(cross(vec3f(0., 1., 0.), fdv) + vec3f(.001, 0., 0.));
+      fp = mix(fp, g.funnel.xyz + sw * min(fdd * .25, .6), pull * .82);
+      T = normalize(mix(T, fdv / max(fdd, .05), pull * .85));
+      S = normalize(cross(vec3f(0., 1., 0.), T) + vec3f(.001, 0., 0.));
+      Up = cross(T, S);
+      eatSc = ss(.18, 1.1, fdd);
+    }
+  }
+  let fd = length(fp - g.cam.xyz);
+  if ((LOW || g.mis.w > 2.5) && (fd > 45. || dot(fp - g.cam.xyz, g.fwd.xyz) < -3.)) { o.cp = vec4f(0., 0., 2., 1.); return o; }
+  let fsc = select(1., ss(45., 30., fd), LOW || g.mis.w > 2.5) * eatSc;
   var l = i.p * i.b.z * (.75 + .5 * h.z) * fsc;
   l.z += sin(t * 9. + s * 50. + l.x * 5.) * .22 * (.25 * i.b.z - l.x);
-  let w = P + off + T * l.x + Up * l.y + S * l.z;
+  let w = fp + T * l.x + Up * l.y + S * l.z;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = T * i.n.x + Up * i.n.y + S * i.n.z; o.op = i.p; o.sd = s;
   o.lt = shadow1(w);
   return o;
@@ -973,7 +988,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
 // flaps or swims it, and the fragment shader lights it with the scene's sun, fog,
 // caustics and the story's own point lights, so the cast sits in the water.
 const W_ACTOR = S_B + /*wgsl*/`
-struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) b: vec4f, @location(4) c: vec4f };
+struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) b: vec4f, @location(4) c: vec4f, @location(5) d: vec4f };
 struct VO {
   @builtin(position) cp: vec4f,
   @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f,
@@ -986,16 +1001,22 @@ struct VO {
   var o: VO;
   let t = g.cam.w;
   let yaw = i.a.w; let sz = i.b.x; let ph = i.b.y * TAU; let spd = max(i.b.z, .3); let kind = i.b.w;
+  let pitch = i.d.x; let bank = i.d.y;
   let aux = clamp(i.n.w, 0., 1.);
   var l = i.p;
+  // the manta's area-weighted normals come out inward; turn them around
+  var nn = select(i.n.xyz, -i.n.xyz, kind < .5);
   var bob = sin(t * .9 + ph) * .04;
   if (kind < .5) {
-    // manta: the wing tips flap and the tail trails behind
+    // manta: exact match with world manta wing flap and normal tilt
     let au = clamp(abs(i.n.w), 0., 1.);
-    let fp = t * 2.05 + ph - au * 1.3;
-    l.y += sin(fp) * (.30 * pow(au, 1.5) + .012);
-    l.x += sin(t * .75 + ph - l.z * 1.7) * .03 * au;
-    bob = sin(t * .8 + ph) * .08;
+    let fp = t * 1.25 * spd + ph - au * 1.2;
+    l.y += .36 * pow(au, 1.6) * sin(fp) - .1 * sin(t * 1.25 * spd + ph);
+    let tail = ss(-.5, -1.9, l.z) * step(au, .001);
+    l.x += tail * sin(t * .8 + l.z * 2.) * .12;
+    let sl = (.576 * pow(au, .6) * sin(fp) - .43 * pow(au, 1.6) * cos(fp)) * sign(i.n.w);
+    nn = normalize(vec3f(nn.x - sl * nn.y, nn.y + sl * nn.x, nn.z));
+    bob = sin(t * .8 + ph) * .06;
   } else if (kind < 1.5) {
     // hammerhead: a lateral S-wave growing toward the caudal fin
     let w = pow(aux, 1.25);
@@ -1012,17 +1033,26 @@ struct VO {
     l.x += sin(t * spd * 3.0 + ph - w * 4.4) * w * .20;
     l.z += sin(t * 5.2 + ph + abs(i.p.x) * 8.) * ss(.20, .34, abs(i.p.x)) * .02;
     bob = sin(t * 1.4 + ph) * .03;
-  } else {
+  } else if (kind < 5.5) {
     // marker geometry (quest rings and motes): no swimming, just a slow pulse
+    bob = 0.;
+  } else {
+    // VR manta ray hands / cephalic scoop fins
+    let au = clamp(abs(i.n.w), 0., 1.);
+    l.y += sin(t * 2.1 + l.z * 4.5 + ph) * .018 * au;
     bob = 0.;
   }
   l.y += bob;
+  // local bank (around +z), then pitch (+z nose up toward +y), then yaw (around +y)
+  let cb = cos(bank); let sb = sin(bank);
+  let cp = cos(pitch); let sp = sin(pitch);
   let cy = cos(yaw); let sy = sin(yaw);
-  let w = i.a.xyz + vec3f(cy * l.x + sy * l.z, l.y, -sy * l.x + cy * l.z) * sz;
-  var nn = i.n.xyz;
-  // the manta's area-weighted normals come out inward; turn them around
-  if (kind < .5) { nn = -nn; }
-  let n = normalize(vec3f(cy * nn.x + sy * nn.z, nn.y, -sy * nn.x + cy * nn.z));
+  let x1 = l.x * cb - l.y * sb; let y1 = l.x * sb + l.y * cb;
+  let y2 = y1 * cp + l.z * sp; let z2 = l.z * cp - y1 * sp;
+  let w = i.a.xyz + vec3f(cy * x1 + sy * z2, y2, -sy * x1 + cy * z2) * sz;
+  let nx1 = nn.x * cb - nn.y * sb; let ny1 = nn.x * sb + nn.y * cb;
+  let ny2 = ny1 * cp + nn.z * sp; let nz2 = nn.z * cp - ny1 * sp;
+  let n = normalize(vec3f(cy * nx1 + sy * nz2, ny2, -sy * nx1 + cy * nz2));
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = n; o.op = i.p;
   o.kind = kind; o.tint = i.c.rgb; o.glow = i.c.w; o.sd = ph;
   return o;
@@ -1036,24 +1066,30 @@ struct VO {
   let z = zone(i.wp); let vv = vol(i.wp);
   let E = sunE(i.wp.y, z) * (.55 + .45 * shadow1(i.wp));
   let p = i.op; let ax = abs(p.x); let kind = i.kind;
+  let tx = textureSample(tD, sR, p.xz * .9 + i.sd);
   var alb = vec3f(.35, .55, .55);
   var gloss = .5;
-  if (kind > 3.5) {
+  var isManta = false;
+  var outC = vec3f(0.);
+  if (kind > 3.5 && kind < 5.5) {
     // quest rings and motes: pure emissive, soft rim, gentle pulse
     let rim = pow(1. - sat(abs(dot(n, V))), 1.4);
     let pulse = .78 + .22 * sin(g.cam.w * 3.1 + i.sd * 6.28);
-    var col = i.tint * (1.15 + .85 * rim) * pulse * (1. + .7 * i.glow);
-    if (kind > 4.5) { col *= 1.35; col += i.tint * .22; }
-    return fin(fog(col, i.wp, z));
-  }
-  if (kind < .5) {
-    // manta ray: charcoal-blue dorsal, pale ventral, gold flecks on the wings
-    let top = ss(-.25, .30, n.y);
-    let belly = vec3f(.20, .235, .25) * (.85 + .3 * ss(.02, .08, p.z));
-    let back = vec3f(.035, .055, .085) + vec3f(.05, .09, .13) * ss(.2, .8, sin(p.x * 5.3 + p.z * 3.7) * .5 + .5);
-    let fleck = step(.955, fract(sin(dot(floor(p.xz * 26.), vec2f(12.9898, 78.233))) * 43758.5453));
-    alb = mix(belly, back + vec3f(.62, .50, .22) * fleck * .55, top);
-    gloss = .7;
+    outC = i.tint * (1.15 + .85 * rim) * pulse * (1. + .7 * i.glow);
+    if (kind > 4.5) { outC *= 1.35; outC += i.tint * .22; }
+  } else {
+  if (kind < .5 || kind > 5.5) {
+    // manta ray (world-accurate dark dorsal + shoulder chevrons + gill-slit belly) & VR manta hands
+    isManta = true;
+    let top = ss(-.2, .25, select(n.y, clamp(i.op.y * 40., -1., 1.), kind > 5.5));
+    let gill = ss(.25, .0, abs(ax - .13) * 8.) * ss(.04, .12, p.z) * ss(.34, .26, p.z) * ss(.2, .8, sin(p.z * 110.));
+    var belly = vec3f(.13, .17, .21) * (.6 + .6 * tx.b) * (1. - .7 * select(0., gill, kind < .5));
+    belly = mix(belly, vec3f(.05, .08, .11), sat(ss(.45, .9, ax + tx.a * .35) + ss(-.1, -.4, p.z + tx.b * .2) * .7));
+    var back = vec3f(.04, .065, .10) + vec3f(.10, .16, .2) * ss(.5, .75, tx.a);
+    let chev = select(0., ss(.25, .0, abs(ax - .26) * 3.5 + abs(p.z - .12) * 5.) * .8, kind < .5);
+    back = mix(back, vec3f(.36, .46, .52), chev);
+    alb = mix(belly, back, top);
+    gloss = .8;
   } else if (kind < 1.5) {
     // hammerhead: slate back, pale belly, dark eyes at the foil tips
     let top = ss(-.07, .07, p.y);
@@ -1099,11 +1135,17 @@ struct VO {
   c += E * (pow(ndh, 46.) * (.25 + gloss) + pow(ndh, 12.) * .06) * (.4 + ca);
   let rim = pow(1. - ndv, 2.8);
   c += (amb(i.wp, reflect(-V, n), vv.g, z) * .65 + wcol(z) * .10) * rim * (.25 + .35 * gloss);
-  if (kind > 2.5) { c += vec3f(.22, .85, .82) * (.06 + .12 * rim); }
+  if (isManta) {
+    let ir = .5 + .5 * cos(TAU * (vec3f(0., .33, .67) + ndv * 1.1 + i.sd * .2 + .55));
+    c += ir * vec3f(.32, .15, .58) * (.08 + .16 * rim) * (.4 + E.g * .2);
+  }
+  if (kind > 2.5 && kind < 3.5) { c += vec3f(.22, .85, .82) * (.06 + .12 * rim); }
   c *= i.tint;
   if (i.glow > .001) { c += i.tint * i.glow * (.22 + .55 * rim) * select(.35, 1.0, kind > 2.5); }
-  if (LOW) { return fin(fogFast(c, i.wp, z, vv.g)); }
-  return fin(fog(c, i.wp, z));
+  outC = c;
+  }
+  if (LOW) { return fin(fogFast(outC, i.wp, z, vv.g)); }
+  return fin(fog(outC, i.wp, z));
 }
 `;
 
@@ -1343,5 +1385,43 @@ const W_RAYADD = S_G + W_FS + /*wgsl*/`
   let uv = clamp((fc.xy - g.vpo.xy) * g.out.xy, vec2f(0.002), vec2f(0.998));
   let r = textureSampleLevel(tR, sC, uv, 0.).rgb;
   return vec4f(pow(max(tmap(r * g.mis.x), vec3f(0.)), vec3f(1. / 2.2)) * .75, 0.);
+}
+`;
+const W_UI = /*wgsl*/`
+struct UIU { top: vec4f, bot: vec4f, prm: vec4f, blink: vec4f };
+@group(0) @binding(0) var<uniform> u: UIU;
+@group(0) @binding(1) var sC: sampler;
+@group(0) @binding(2) var tU: texture_2d<f32>;
+struct VO { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) a: f32, @location(2) @interpolate(flat) lid: f32 };
+@vertex fn vs(@builtin(vertex_index) vi: u32) -> VO {
+  var o: VO;
+  let q = vi / 6u;
+  let k = vi % 6u;
+  let idx = select(select(select(k, 2u, k == 3u), 1u, k == 4u), 3u, k == 5u);
+  let sx = f32(idx & 1u) * 2. - 1.;
+  let sy = 1. - f32(idx >> 1u) * 2.;
+  let isLid = select(0., 1., q == 0u);
+  let r = select(select(u.bot, u.top, q == 1u), vec4f(0., 0., 1., 1.), q == 0u);
+  let v0 = select(select(u.prm.y, 0., q == 1u), 0., q == 0u);
+  let v1 = select(select(1., u.prm.x, q == 1u), 1., q == 0u);
+  o.p = vec4f(r.x + sx * r.z, r.y + sy * r.w, 0., 1.);
+  o.uv = vec2f(f32(idx & 1u), mix(v0, v1, f32(idx >> 1u)));
+  o.a = select(select(u.prm.w, u.prm.z, q == 1u), 1., q == 0u);
+  o.lid = isLid;
+  return o;
+}
+@fragment fn fs(i: VO) -> @location(0) vec4f {
+  let c = textureSample(tU, sC, i.uv);
+  if (i.lid > .5) {
+    let p = i.uv - vec2f(.5);
+    let openH = mix(-.06, .85, u.blink.y);
+    let curve = .28 * p.x * p.x * 4. * (1. - u.blink.y * .65);
+    let slit = openH - curve;
+    let e = smoothstep(slit - .075, slit + .055, abs(p.y));
+    let a = max(u.blink.x, select(e, 0., u.blink.y > .998));
+    let col = mix(vec3f(0.), vec3f(.28, .02, .03), u.blink.z);
+    return vec4f(col, clamp(a, 0., 1.));
+  }
+  return vec4f(c.rgb, c.a * i.a);
 }
 `;
