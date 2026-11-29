@@ -55,45 +55,48 @@ function meshMantaHand(side) {
   return m.build();
 }
 
-const ACTOR_CAP = [8, 8, 8, 8, 16, 48, 2, 2];
+const ACTOR_CAP = [8, 8, 8, 8, 16, 48, 2, 2, 4];
 const actorGeom = [MANTA, HAMMER, ORCA, AXO];
 // the marker meshes live in their own buffers; the animal meshes are ranges of
 // the world's shared mesh buffer
 const markerGeom = [meshRing(), meshOrb(), meshMantaHand(-1), meshMantaHand(1)].map((g) => ({ vb: buf(new Uint8Array(g.vb), BU.VERTEX), ib: buf(g.ib, BU.INDEX), ni: g.ib.length }));
 const actorInst = ACTOR_CAP.map((n) => device.createBuffer({ size: n * 64, usage: BU.VERTEX | BU.COPY_DST }));
 const actorData = ACTOR_CAP.map((n) => new Float32Array(n * 16));
-const actorN = [0, 0, 0, 0, 0, 0, 0, 0];
+const actorN = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 const ibActor = { arrayStride: 64, stepMode: 'instance', attributes: [VA(2, 0, 'float32x4'), VA(3, 16, 'float32x4'), VA(4, 32, 'float32x4'), VA(5, 48, 'float32x4')] };
 const mActor = mod(W_ACTOR);
 mActor.getCompilationInfo().then((ci) => { for (const m of ci.messages) console.error('CAST WGSL ' + m.type + ' ' + m.lineNum + ':' + m.linePos + ' ' + m.message); });
 const pActor = scenePipe(mActor, 'vs', 'fs', [vbSolid, ibActor]);
+const GHOST_BLEND = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
+const pGhost = scenePipe(mActor, 'vs', 'fsGhost', [vbSolid, ibActor], { blend: GHOST_BLEND });
 // VR uses a single-sample target and its own depth format: a second matching pipeline
-let pActorXR = null, xrPipeFmt = '';
+let pActorXR = null, pGhostXR = null, xrPipeFmt = '';
 function ensureActorXR() {
   const df = typeof xrDepthFmt !== 'undefined' ? xrDepthFmt : DEPTH;
   if (pActorXR && xrPipeFmt === df) return;
   xrPipeFmt = df;
   pActorXR = scenePipe(mActor, 'vs', 'fs', [vbSolid, ibActor], { fmt: FMT, dfmt: df, aa: 1 });
+  pGhostXR = scenePipe(mActor, 'vs', 'fsGhost', [vbSolid, ibActor], { fmt: FMT, dfmt: df, aa: 1, blend: GHOST_BLEND });
 }
 
 CAST = {
-  begin() { for (let k = 0; k < 8; k++) actorN[k] = 0; },
+  begin() { for (let k = 0; k < 9; k++) actorN[k] = 0; },
   get counts() { return actorN.slice(); },
   get data() { return actorData.map((a, k) => Array.from(a.slice(0, actorN[k] * 16))); },
-  // kind: 0 manta, 1 hammerhead, 2 orca, 3 axolotl, 4 ring, 5 mote, 6 left hand fin, 7 right hand fin.
+  // kind: 0 manta, 1 hammerhead, 2 orca, 3 axolotl, 4 ring, 5 mote, 6 left hand fin, 7 right hand fin, 8 translucent spirit manta.
   // phase is in turns; speed multiplies the swim frequency; glow adds self-light; pitch/bank tilt the body.
-  add(kind, x, y, z, yaw, sc, phase, speed, r, g, b, glow, pitch = 0, bank = 0) {
+  add(kind, x, y, z, yaw, sc, phase, speed, r, g, b, glow, pitch = 0, bank = 0, meta = 0) {
     const n = actorN[kind]; if (n >= ACTOR_CAP[kind]) return;
     const o = n * 16, d = actorData[kind];
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = yaw;
     d[o + 4] = sc; d[o + 5] = phase; d[o + 6] = speed; d[o + 7] = kind;
     d[o + 8] = r; d[o + 9] = g; d[o + 10] = b; d[o + 11] = glow;
-    d[o + 12] = pitch; d[o + 13] = bank; d[o + 14] = 0; d[o + 15] = 0;
+    d[o + 12] = pitch; d[o + 13] = bank; d[o + 14] = meta; d[o + 15] = 0;
     actorN[kind] = n + 1;
   },
   flush() {
-    for (let k = 0; k < 8; k++) { const n = actorN[k]; if (n) Q.writeBuffer(actorInst[k], 0, actorData[k].subarray(0, n * 16)); }
+    for (let k = 0; k < 9; k++) { const n = actorN[k]; if (n) Q.writeBuffer(actorInst[k], 0, actorData[k].subarray(0, n * 16)); }
   },
   draw(r, xr) {
     let any = false;
@@ -115,6 +118,15 @@ CAST = {
         r.drawIndexed(g.ni, n, 0, 0, 0);
       }
     }
+  },
+  drawGhost(r, xr) {
+    const n = actorN[8]; if (!n) return;
+    if (xr) ensureActorXR();
+    r.setPipeline(xr ? pGhostXR : pGhost);
+    const g = actorGeom[0];
+    r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
+    r.setVertexBuffer(1, actorInst[8]);
+    r.drawIndexed(g.ib.length, n, g.i0, g.v0, 0);
   },
 };
 

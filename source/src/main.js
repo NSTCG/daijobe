@@ -735,6 +735,7 @@ function drawScene(r, P, opt) {
     r.setPipeline(P.leaf5); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 0, 22);
     r.setPipeline(P.leafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 13, 92);
     r.setPipeline(P.leafS); r.setVertexBuffer(0, ibSmall); drawCells(r, Wd.small.start, Wd.small.lo, Wd.small.hi, 1.5, false, 6, 0, 36);
+    if (CAST && CAST.drawGhost) CAST.drawGhost(r, !!xrSession);
     r.setPipeline(P.surf); r.draw(4);
     r.setPipeline(P.back); r.draw(4);
     r.setPipeline(P.bub); r.setVertexBuffer(0, ibBubbles); r.draw(4, nBub >> 2);
@@ -762,6 +763,7 @@ function drawScene(r, P, opt) {
     r.setPipeline(P.leaf5); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 24, 58);
     r.setPipeline(P.leafF); r.setVertexBuffer(0, ibBigF); drawCells(r, Wd.bigF.start, Wd.bigF.lo, Wd.bigF.hi, 5, false, 6, 58, 150);
     r.setPipeline(P.leafS); r.setVertexBuffer(0, ibSmall); drawCells(r, Wd.small.start, Wd.small.lo, Wd.small.hi, 1.5, false, 6, 0, 70);
+    if (CAST && CAST.drawGhost) CAST.drawGhost(r, !!xrSession);
     r.setPipeline(P.surf); r.draw(4);
     r.setPipeline(P.back); r.draw(4);
     r.setPipeline(P.bub); r.setVertexBuffer(0, ibBubbles); r.draw(4, nBub);
@@ -777,6 +779,7 @@ function render() {
   const cp = cos(pitch), fy = sin(pitch), rx = cos(yaw), rz = sin(yaw), fx = cp * rz, fz = -cp * rx;
   const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
   F[FX] = fx; F[FY] = fy; F[FZ] = fz; F[RX] = rx; F[RZ] = rz; F[UX] = ux; F[UY] = uy; F[UZ] = uz;
+  if (typeof setAudioListener === 'function') setAudioListener(cx, cy, cz, fx, fy, fz, ux, uy, uz);
   const asp = W / H, sx = 1 / (TANH * asp), sy = 1 / TANH, m = UB;
   cullTX = TANH * asp; cullTY = TANH;
   m[0] = rx * sx; m[4] = 0; m[8] = rz * sx; m[12] = -(rx * cx + rz * cz) * sx;
@@ -1304,6 +1307,7 @@ function render() {
       }
       const hm = pose.transform.matrix;
       const fx = -hm[8], fy = -hm[9], fz = -hm[10], rx = hm[0], rz = hm[2];
+      if (typeof setAudioListener === 'function') setAudioListener(F[CX] + hm[12], F[CY] + hm[13], F[CZ] + hm[14], fx, fy, fz, hm[4], hm[5], hm[6]);
       const sp = boost ? 26 : 7, k = 1 - exp(-dt * 4.5);
       const vx = F[VX] + ((fx * trig + rx * strafe) * sp - F[VX]) * k;
       const vy = F[VY] + ((fy * trig) * sp - F[VY]) * k;

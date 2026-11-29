@@ -252,6 +252,7 @@ fn fin(c: vec3f) -> vec4f {
   }
   return vec4f(min(max(c, vec3f(0.)), vec3f(40.)), 1.);
 }
+fn finA(c: vec3f, a: f32) -> vec4f { let r = fin(c); return vec4f(r.rgb, a); }
 fn shUV(p: vec3f) -> vec3f { let s = g.sm * vec4f(p, 1.); return vec3f(s.x * .5 + .5, .5 - s.y * .5, s.z - .0007); }
 fn shadow1(p: vec3f) -> f32 { let s = shUV(p); return textureSampleCompareLevel(tSh, sS, s.xy, s.z); }
 fn shadow4(p: vec3f) -> f32 {
@@ -1004,10 +1005,10 @@ struct VO {
   let pitch = i.d.x; let bank = i.d.y;
   let aux = clamp(i.n.w, 0., 1.);
   var l = i.p;
-  // the manta's area-weighted normals come out inward; turn them around
-  var nn = select(i.n.xyz, -i.n.xyz, kind < .5);
+  // the manta's area-weighted normals come out inward; turn them around (both solid 0 and ghost 8)
+  var nn = select(i.n.xyz, -i.n.xyz, kind < .5 || kind > 7.5);
   var bob = sin(t * .9 + ph) * .04;
-  if (kind < .5) {
+  if (kind < .5 || kind > 7.5) {
     // manta: exact match with world manta wing flap and normal tilt
     let au = clamp(abs(i.n.w), 0., 1.);
     let fp = t * 1.25 * spd + ph - au * 1.2;
@@ -1146,6 +1147,28 @@ struct VO {
   }
   if (LOW) { return fin(fogFast(outC, i.wp, z, vv.g)); }
   return fin(fog(outC, i.wp, z));
+}
+@fragment fn fsGhost(i: VO) -> @location(0) vec4f {
+  let n = normalize(i.n);
+  let V = normalize(g.cam.xyz - i.wp);
+  let z = zone(i.wp); let vv = vol(i.wp);
+  let dist = length(i.wp - g.cam.xyz);
+  var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
+  let p = i.op; let ax = abs(p.x);
+  let tx = textureSample(tD, sR, p.xz * .9 + i.sd + vec2f(0., g.cam.w * .06));
+  let ndv = sat(abs(dot(n, V)));
+  let rim = pow(1. - ndv, 1.75);
+  let chev = ss(.26, .0, abs(ax - .26) * 3.5 + abs(p.z - .12) * 5.) * .8;
+  let gill = ss(.25, .0, abs(ax - .13) * 8.) * ss(.04, .12, p.z) * ss(.34, .26, p.z) * ss(.2, .8, sin(p.z * 110.));
+  let ir = .5 + .5 * cos(TAU * (vec3f(.08, .38, .72) + ndv * .9 + g.cam.w * .14 + tx.a * .6));
+  var c = mix(vec3f(.36, .82, .98), vec3f(.86, .96, 1.0), rim * .75 + chev * .6);
+  c += ir * vec3f(.42, .68, 1.0) * (.32 + .45 * rim);
+  c += vec3f(.55, .95, 1.0) * (ca * .35 + rim * (1.05 + .55 * i.glow) + chev * .45);
+  c *= i.tint;
+  let pulse = .92 + .08 * sin(g.cam.w * 2.6 + p.z * 3.5);
+  let alpha = clamp((.18 + .54 * rim + .15 * chev + .09 * gill + .06 * tx.b) * pulse, .15, .80);
+  if (LOW) { return finA(fogFast(c, i.wp, z, vv.g), alpha); }
+  return finA(fog(c, i.wp, z), alpha);
 }
 `;
 

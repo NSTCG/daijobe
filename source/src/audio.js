@@ -3,7 +3,7 @@
 // ============================================================================
 // A fixed Web Audio graph, built on the first click / key / touch and driven by a 10 Hz timer, not the frame loop.
 // Layers: rumble, surface wash, water rush (follows camera speed), drone, bubbles, chimes and distant whale calls.
-let AC, OUT, muted = false, applyAudioMood = null, curMood = 'calm';
+var AC, OUT, muted = false, applyAudioMood = null, curMood = 'calm';
 const VOL = 0.78; // master level: about -18.5 LUFS, peaks near -5.5 dBFS
 const AUDIO_MOODS = {
   calm:    { ch: [73.42, 110.00, 164.81, 246.94, 369.99], sc: [0, 2, 5, 7, 9, 12, 14, 17, 19], rum: 0.30, rumF: 145, wash: 0.25, pad: 1.0, rate: 5 },
@@ -110,6 +110,35 @@ function mkSound(ac) {
 function sound() {
   if (!AC) { AC = new AudioContext({ latencyHint: 'playback' }); setInterval(mkSound(AC), 100); }
   if (AC.state === 'suspended' && !document.hidden) AC.resume();
+}
+function setAudioListener(x, y, z, fx, fy, fz, ux, uy, uz) {
+  if (!AC) return;
+  const L = AC.listener;
+  try {
+    if (L.positionX) {
+      L.positionX.value = x; L.positionY.value = y; L.positionZ.value = z;
+      L.forwardX.value = fx; L.forwardY.value = fy; L.forwardZ.value = fz;
+      L.upX.value = ux; L.upY.value = uy; L.upZ.value = uz;
+    } else if (L.setPosition) {
+      L.setPosition(x, y, z);
+      L.setOrientation(fx, fy, fz, ux, uy, uz);
+    }
+  } catch { }
+}
+function spatialOut(pos) {
+  if (!AC || !OUT || !pos || !Number.isFinite(pos[0])) return OUT;
+  const p = new PannerNode(AC, {
+    panningModel: 'HRTF',
+    distanceModel: 'inverse',
+    refDistance: 6,
+    maxDistance: 90,
+    rolloffFactor: 0.9,
+    positionX: pos[0],
+    positionY: pos[1],
+    positionZ: pos[2],
+  });
+  p.connect(OUT);
+  return p;
 }
 const mute = () => { muted = !muted; OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08); };
 document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : AC.resume(); });
