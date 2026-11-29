@@ -798,7 +798,7 @@ ADV = (() => {
           // Esc leaves pointer lock before the key event on some browsers: treat losing
           // the mouse as a pause while the story is running
           document.addEventListener('pointerlockchange', () => {
-            if (!on || paused || mob) return;
+            if (!on || paused || mob || window.__xrActive) return;
             if (!document.pointerLockElement) pause();
           });
 
@@ -947,6 +947,11 @@ ADV = (() => {
             if (!on) return;
             paused = false; body.classList.remove('qp');
             if (!mob && on) capture();
+          }
+          function resumeXR() {
+            if (!on) return;
+            paused = false; body.classList.remove('qp');
+            if (document.pointerLockElement) document.exitPointerLock?.();
           }
           function restart() {
             if (!on) return;
@@ -1678,6 +1683,6 @@ ADV = (() => {
                 qSub.classList.remove('on'); qPrompt.classList.remove('on'); qArrow.classList.remove('on');
               }
 
-              return { get on() { return on; }, get paused() { return paused; }, get act() { return act; }, get step() { return step; }, get region() { return regionName; }, get ghost() { return player.ghost; }, get view() { return view; }, get camDist() { return camDist; }, get player() { return player; }, get cam() { return cam; }, get path() { return path; }, get npcs() { return NPCS; }, get rings() { return RINGS; }, get orbs() { return ORBS; }, get target() { return target; }, rockDist, grid: () => ({ OX, OY, OZ, VS, CO, CN, NY }), start, stop, tick, tickXR, onFeed, interact, pause, resume, toggleView, switchChar, restart };
+              return { get on() { return on; }, get paused() { return paused; }, get act() { return act; }, get step() { return step; }, get region() { return regionName; }, get ghost() { return player.ghost; }, get view() { return view; }, get camDist() { return camDist; }, get player() { return player; }, get cam() { return cam; }, get path() { return path; }, get npcs() { return NPCS; }, get rings() { return RINGS; }, get orbs() { return ORBS; }, get target() { return target; }, rockDist, grid: () => ({ OX, OY, OZ, VS, CO, CN, NY }), start, stop, tick, tickXR, onFeed, interact, pause, resume, resumeXR, toggleView, switchChar, restart };
             })();
             window.__adv = ADV;

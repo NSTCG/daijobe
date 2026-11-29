@@ -70,14 +70,16 @@ mActor.getCompilationInfo().then((ci) => { for (const m of ci.messages) console.
 const pActor = scenePipe(mActor, 'vs', 'fs', [vbSolid, ibActor]);
 const GHOST_BLEND = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
 const pGhost = scenePipe(mActor, 'vs', 'fsGhost', [vbSolid, ibActor], { blend: GHOST_BLEND });
-// VR uses a single-sample target and its own depth format: a second matching pipeline
-let pActorXR = null, pGhostXR = null, xrPipeFmt = '';
+// VR uses a single-sample target and its own color/depth formats: a second matching pipeline
+let pActorXR = null, pGhostXR = null, xrPipeKey = '';
 function ensureActorXR() {
+  const cf = typeof xrColorFmt !== 'undefined' ? xrColorFmt : FMT;
   const df = typeof xrDepthFmt !== 'undefined' ? xrDepthFmt : DEPTH;
-  if (pActorXR && xrPipeFmt === df) return;
-  xrPipeFmt = df;
-  pActorXR = scenePipe(mActor, 'vs', 'fs', [vbSolid, ibActor], { fmt: FMT, dfmt: df, aa: 1 });
-  pGhostXR = scenePipe(mActor, 'vs', 'fsGhost', [vbSolid, ibActor], { fmt: FMT, dfmt: df, aa: 1, blend: GHOST_BLEND });
+  const key = cf + '|' + df;
+  if (pActorXR && xrPipeKey === key) return;
+  xrPipeKey = key;
+  pActorXR = scenePipe(mActor, 'vs', 'fs', [vbSolid, ibActor], { fmt: cf, dfmt: df, aa: 1 });
+  pGhostXR = scenePipe(mActor, 'vs', 'fsGhost', [vbSolid, ibActor], { fmt: cf, dfmt: df, aa: 1, blend: GHOST_BLEND });
 }
 
 CAST = {

@@ -155,7 +155,14 @@ const pRB = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRB,
 const pRays = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRays, entryPoint: 'vs' }, fragment: { module: mRays, entryPoint: 'fs', targets: [{ format: HDR }] } });
 const pRaysXR = AA > 1 ? device.createRenderPipeline({ layout: 'auto', vertex: { module: mod(W_RAYS.replace('_multisampled', '')), entryPoint: 'vs' }, fragment: { module: mod(W_RAYS.replace('_multisampled', '')), entryPoint: 'fs', targets: [{ format: HDR }] } }) : pRays;
 const pPost = device.createRenderPipeline({ layout: 'auto', vertex: { module: mPost, entryPoint: 'vs' }, fragment: { module: mPost, entryPoint: 'fs', targets: [{ format: FMT }] } });
-const pRayAdd = device.createRenderPipeline({ layout: 'auto', vertex: { module: mRayAdd, entryPoint: 'vs' }, fragment: { module: mRayAdd, entryPoint: 'fs', targets: [{ format: FMT, blend: ADD }] } });
+const bglRayAdd = device.createBindGroupLayout({ entries: [
+  { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+  { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+  { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+] });
+const plRayAdd = device.createPipelineLayout({ bindGroupLayouts: [bglRayAdd] });
+const pRayAdd = device.createRenderPipeline({ layout: plRayAdd, vertex: { module: mRayAdd, entryPoint: 'vs' }, fragment: { module: mRayAdd, entryPoint: 'fs', targets: [{ format: FMT, blend: ADD }] } });
+let pRayAddXR = pRayAdd, pRayAddXRFmt = FMT;
 
 // Shared PC + VR overlay HUD (960x440 Canvas2D atlas -> tUI -> pUI quad)
 const UI_W = 960, UI_H = 460, UI_SPLIT = 148;
@@ -166,14 +173,21 @@ const uboUI0 = device.createBuffer({ size: 64, usage: BU.UNIFORM | BU.COPY_DST }
 const uboUI1 = device.createBuffer({ size: 64, usage: BU.UNIFORM | BU.COPY_DST });
 const uiData = new Float32Array(16);
 const mUI = mod(W_UI);
+const bglUI = device.createBindGroupLayout({ entries: [
+  { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+  { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+  { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+] });
+const plUI = device.createPipelineLayout({ bindGroupLayouts: [bglUI] });
 const pUI = device.createRenderPipeline({
-  layout: 'auto',
+  layout: plUI,
   vertex: { module: mUI, entryPoint: 'vs' },
   fragment: { module: mUI, entryPoint: 'fs', targets: [{ format: FMT, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }] },
   primitive: { topology: 'triangle-list' },
 });
-const bgUI0 = device.createBindGroup({ layout: pUI.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: uboUI0 } }, { binding: 1, resource: sClamp }, { binding: 2, resource: tUI.createView() }] });
-const bgUI1 = device.createBindGroup({ layout: pUI.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: uboUI1 } }, { binding: 1, resource: sClamp }, { binding: 2, resource: tUI.createView() }] });
+let pUIXR = pUI, pUIXRFmt = FMT;
+const bgUI0 = device.createBindGroup({ layout: bglUI, entries: [{ binding: 0, resource: { buffer: uboUI0 } }, { binding: 1, resource: sClamp }, { binding: 2, resource: tUI.createView() }] });
+const bgUI1 = device.createBindGroup({ layout: bglUI, entries: [{ binding: 0, resource: { buffer: uboUI1 } }, { binding: 1, resource: sClamp }, { binding: 2, resource: tUI.createView() }] });
 const uiState = { act: '', obj: '', count: '', frac: 0, prompt: '', speaker: '', text: '', thought: false, tag: '', gold: false, fadeA: 0, eyeOpen: 1, fadeRed: 0, key: '', hasTop: false, hasBot: false };
 function wrapLines(ctx2, text, maxW, maxLines) {
   const words = String(text || '').split(/\s+/).filter(Boolean), lines = []; let cur = '';
@@ -330,7 +344,7 @@ function drawUIPass(e, outView, vp, isVR, pm, ipdX) {
   Q.writeBuffer(ubuf, 0, uiData);
   const r = e.beginRenderPass({ colorAttachments: [{ view: outView, loadOp: 'load', storeOp: 'store' }] });
   if (vp) { r.setViewport(vp.x, vp.y, vp.width, vp.height, 0, 1); r.setScissorRect(vp.x, vp.y, vp.width, vp.height); }
-  r.setPipeline(pUI); r.setBindGroup(0, isVR === 2 ? bgUI1 : bgUI0); r.draw(18); r.end();
+  r.setPipeline(isVR ? pUIXR : pUI); r.setBindGroup(0, isVR === 2 ? bgUI1 : bgUI0); r.draw(18); r.end();
 }
 window.GAME_UI = {
   set(s) { Object.assign(uiState, s); },
@@ -1053,12 +1067,25 @@ function render() {
     $('fpsBtn').textContent = 'Target FPS: ' + xrTargetFps;
   };
   const xrSelects = new Set(), rayBGCache = new WeakMap();
-  let xrScale = 1.0, xrDynT = 0, xrDynN = 0, XW = 0, XH = 0, xrPipes = null, xrPassScene = null, xrPassRayAdd = null, xrDepthFmt = DEPTH, xrHasDepth = false, xrDepthSample = false;
-  function initXRPipes(dfmt) {
-    if (xrPipes && xrDepthFmt === dfmt) return;
-    xrDepthFmt = dfmt;
-    if (optLow && dfmt === DEPTH) { xrPipes = deskPipes; return; }
-    const xp = (m, vsE, fsE, buffers, o = {}) => scenePipe(m, vsE, fsE, buffers, { ...o, fmt: FMT, dfmt, aa: 1 });
+  let xrScale = 1.0, xrDynT = 0, xrDynN = 0, XW = 0, XH = 0, xrPipes = null, xrPassScene = null, xrPassRayAdd = null, xrDepthFmt = DEPTH, xrColorFmt = FMT, xrHasDepth = false, xrDepthSample = false, xrLastDepth = false, xrLastDfmt = '';
+  function initXRPipes(cfmt, dfmt) {
+    if (pRayAddXRFmt !== cfmt) {
+      pRayAddXRFmt = cfmt;
+      pRayAddXR = cfmt === FMT ? pRayAdd : device.createRenderPipeline({ layout: plRayAdd, vertex: { module: mRayAdd, entryPoint: 'vs' }, fragment: { module: mRayAdd, entryPoint: 'fs', targets: [{ format: cfmt, blend: ADD }] } });
+    }
+    if (pUIXRFmt !== cfmt) {
+      pUIXRFmt = cfmt;
+      pUIXR = cfmt === FMT ? pUI : device.createRenderPipeline({
+        layout: plUI,
+        vertex: { module: mUI, entryPoint: 'vs' },
+        fragment: { module: mUI, entryPoint: 'fs', targets: [{ format: cfmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }] },
+        primitive: { topology: 'triangle-list' },
+      });
+    }
+    if (xrPipes && xrColorFmt === cfmt && xrDepthFmt === dfmt) return;
+    xrColorFmt = cfmt; xrDepthFmt = dfmt;
+    if (optLow && dfmt === DEPTH && cfmt === FMT) { xrPipes = deskPipes; return; }
+    const xp = (m, vsE, fsE, buffers, o = {}) => scenePipe(m, vsE, fsE, buffers, { ...o, fmt: cfmt, dfmt, aa: 1 });
     xrPipes = {
       terrain: xp(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' }),
       solidCull: xp(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' }),
@@ -1078,10 +1105,10 @@ function render() {
       snow: xp(mSpr, 'vsSnow', 'fsSnow', [ibSnow], { strip: true, blend: ADD })
     };
   }
-  if (navigator.xr && typeof XRGPUBinding !== 'undefined') initXRPipes('depth24plus');
-  function resizeXR(cw, ch, vw, vh, useXRDepth) {
-    if (cw === W && ch === H && vw === XW && vh === XH) return;
-    W = cw; H = ch; XW = vw; XH = vh;
+  if (navigator.xr && typeof XRGPUBinding !== 'undefined') initXRPipes(FMT, 'depth24plus');
+  function resizeXR(cw, ch, vw, vh, useXRDepth, dfmt) {
+    if (cw === W && ch === H && vw === XW && vh === XH && useXRDepth === xrLastDepth && dfmt === xrLastDfmt) return;
+    W = cw; H = ch; XW = vw; XH = vh; xrLastDepth = useXRDepth; xrLastDfmt = dfmt;
     for (const t of targets) t.destroy();
     targets = [];
     let vDp = null;
@@ -1090,9 +1117,13 @@ function render() {
       targets.push(tDp);
       vDp = tDp.createView();
     }
+    const hasStencil = !!(useXRDepth && dfmt.includes('stencil'));
     xrPassScene = {
       colorAttachments: [{ view: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-      depthStencilAttachment: { view: vDp, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: noReadback ? 'discard' : 'store' }
+      depthStencilAttachment: {
+        view: vDp, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: noReadback ? 'discard' : 'store',
+        ...(hasStencil ? { stencilClearValue: 0, stencilLoadOp: 'clear', stencilStoreOp: 'discard' } : {})
+      }
     };
     if (!noReadback && (!useXRDepth || xrDepthSample)) {
       const rw = max(2, vw >> 2), rh = max(2, vh >> 2);
@@ -1130,18 +1161,22 @@ function render() {
         if (targetRate) xrSession.updateTargetFrameRate(targetRate).catch(() => { });
       }
       xrGpuBinding = new XRGPUBinding(xrSession, device);
+      const xrPrefFmt = xrGpuBinding.getPreferredColorFormat ? xrGpuBinding.getPreferredColorFormat() : FMT;
       xrProjLayer = null;
       if (!noReadback) {
-        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, depthStencilFormat: 'depth32float', textureUsage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, scaleFactor: 0.75 }); } catch { }
+        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: xrPrefFmt, depthStencilFormat: 'depth32float', textureUsage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, scaleFactor: 0.75 }); } catch { }
       }
       if (!xrProjLayer) {
-        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, depthStencilFormat: 'depth24plus', scaleFactor: 0.75 }); } catch { }
+        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: xrPrefFmt, depthStencilFormat: 'depth24plus', scaleFactor: 0.75 }); } catch { }
       }
       if (!xrProjLayer) {
-        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, scaleFactor: 0.75 }); } catch { }
+        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: xrPrefFmt, scaleFactor: 0.75 }); } catch { }
       }
       if (!xrProjLayer) {
-        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT, depthStencilFormat: 'depth24plus' }); } catch { }
+        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: xrPrefFmt, depthStencilFormat: 'depth24plus' }); } catch { }
+      }
+      if (!xrProjLayer) {
+        try { xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: xrPrefFmt }); } catch { }
       }
       if (!xrProjLayer) {
         xrProjLayer = xrGpuBinding.createProjectionLayer({ colorFormat: FMT });
@@ -1149,13 +1184,16 @@ function render() {
       try { if ('fixedFoveation' in xrProjLayer) xrProjLayer.fixedFoveation = fovVal(); } catch { }
       xrSession.updateRenderState({ layers: [xrProjLayer] });
       xrRefSpace = await xrSession.requestReferenceSpace('local-floor').catch(() => xrSession.requestReferenceSpace('local'));
+      window.__xrActive = true;
       xrSelects.clear();
-      xrScale = 1.0; det = min(det, 0.65); xrDynT = 0; xrDynN = 0; xrFrameIdx = 0; W = 0; XW = 0; xrHasDepth = false; xrDepthSample = false;
+      xrScale = 1.0; det = min(det, 0.65); xrDynT = 0; xrDynN = 0; xrFrameIdx = 0; W = 0; XW = 0; xrHasDepth = false; xrDepthSample = false; xrLastDfmt = '';
       xrSession.addEventListener('selectstart', (ev) => { xrSelects.add(ev.inputSource); if (ADV && ADV.on) ADV.interact?.(); });
       xrSession.addEventListener('selectend', (ev) => xrSelects.delete(ev.inputSource));
       xrSession.addEventListener('inputsourceschange', (ev) => { for (const s of ev.removed) xrSelects.delete(s); });
+      if (ADV && ADV.on) ADV.resumeXR?.();
       body.className = ADV && ADV.on ? 'q' : 'g'; menu = false;
       xrSession.addEventListener('end', () => {
+        window.__xrActive = false;
         xrSession = xrGpuBinding = xrProjLayer = xrRefSpace = null;
         xrSelects.clear();
         W = 0; XW = 0; resize();
@@ -1165,6 +1203,7 @@ function render() {
       }, { once: true });
       xrSession.requestAnimationFrame(xrFrame);
     } catch (err) {
+      window.__xrActive = false;
       console.error('WebXR WebGPU failed:', err);
       if (xrSession) { xrSession.end().catch(() => { }); xrSession = null; }
     }
@@ -1187,8 +1226,10 @@ function render() {
     const ch = isArr ? sub0.viewport.height : sub0.colorTexture.height;
     xrHasDepth = !!sub0.depthStencilTexture;
     xrDepthSample = !noReadback && xrHasDepth && !!(sub0.depthStencilTexture.usage & TU.TEXTURE_BINDING);
-    initXRPipes(xrHasDepth ? sub0.depthStencilTexture.format : DEPTH);
-    resizeXR(cw, ch, sub0.viewport.width, sub0.viewport.height, xrHasDepth);
+    const cfmt = sub0.colorTexture.format;
+    const dfmt = xrHasDepth ? sub0.depthStencilTexture.format : DEPTH;
+    initXRPipes(cfmt, dfmt);
+    resizeXR(cw, ch, sub0.viewport.width, sub0.viewport.height, xrHasDepth, dfmt);
     const e = device.createCommandEncoder();
     let r;
     if (doWater) {
@@ -1228,17 +1269,21 @@ function render() {
       m.set(xrFunnel, 88);
       Q.writeBuffer(vi === 0 ? ubo : ubo1, 0, UB);
       { let cr = floor((cz - OZ) / CELLW) | 0; cr = cr < 0 ? 0 : cr > CELLS - 1 ? CELLS - 1 : cr; let n = 0; rowOrd[n++] = cr; for (let d = 1; d < CELLS; d++) { if (cr - d >= 0) rowOrd[n++] = cr - d; if (cr + d < CELLS) rowOrd[n++] = cr + d; } }
-      const viewDesc = sub.getViewDescriptor ? sub.getViewDescriptor() : (isArr ? { dimension: '2d', baseArrayLayer: sub.imageIndex || 0, arrayLayerCount: 1 } : undefined);
+      const viewDesc = isArr ? { dimension: '2d', baseArrayLayer: sub.imageIndex || 0, arrayLayerCount: 1 } : (sub.getViewDescriptor ? sub.getViewDescriptor() : undefined);
       const outView = sub.colorTexture.createView(viewDesc);
       xrPassScene.colorAttachments[0].view = outView;
       xrPassScene.colorAttachments[0].loadOp = vi === 0 || isArr ? 'clear' : 'load';
-      let dpView = xrPassScene.depthStencilAttachment.view;
+      let dpView = xrPassScene.depthStencilAttachment.view, dpSampleView = dpView;
       if (xrHasDepth) {
-        const dDesc = sub.getViewDescriptor ? sub.getViewDescriptor() : (sub.depthStencilTexture.depthOrArrayLayers > 1 ? { dimension: '2d', baseArrayLayer: sub.imageIndex || 0, arrayLayerCount: 1 } : undefined);
+        const dIsArr = sub.depthStencilTexture.depthOrArrayLayers > 1;
+        const dDesc = dIsArr ? { dimension: '2d', baseArrayLayer: sub.imageIndex || 0, arrayLayerCount: 1 } : undefined;
         dpView = sub.depthStencilTexture.createView(dDesc);
+        dpSampleView = dfmt.includes('stencil') ? sub.depthStencilTexture.createView({ ...(dDesc || {}), aspect: 'depth-only' }) : dpView;
         xrPassScene.depthStencilAttachment.view = dpView;
       }
-      xrPassScene.depthStencilAttachment.depthLoadOp = vi === 0 || isArr || !xrHasDepth ? 'clear' : 'load';
+      const dpLoad = vi === 0 || isArr || !xrHasDepth ? 'clear' : 'load';
+      xrPassScene.depthStencilAttachment.depthLoadOp = dpLoad;
+      if (xrPassScene.depthStencilAttachment.stencilLoadOp !== undefined) xrPassScene.depthStencilAttachment.stencilLoadOp = dpLoad;
       r = e.beginRenderPass(xrPassScene);
       r.setViewport(vp.x, vp.y, vp.width, vp.height, 0, 1);
       r.setScissorRect(vp.x, vp.y, vp.width, vp.height);
@@ -1255,7 +1300,7 @@ function render() {
           if (!rayBG) {
             rayBG = device.createBindGroup({
               layout: pRaysXR.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: vi === 0 ? ubo : ubo1 } }, { binding: 1, resource: sRep }, { binding: 2, resource: sCmp },
-              { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: dpView }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }]
+              { binding: 3, resource: tShadow.createView() }, { binding: 4, resource: tWater.createView() }, { binding: 5, resource: dpSampleView }, { binding: 6, resource: tVol.createView() }, { binding: 7, resource: sClamp }]
             });
             pair[key] = rayBG;
           }
@@ -1266,7 +1311,7 @@ function render() {
         r = e.beginRenderPass(xrPassRayAdd);
         r.setViewport(vp.x, vp.y, vp.width, vp.height, 0, 1);
         r.setScissorRect(vp.x, vp.y, vp.width, vp.height);
-        r.setPipeline(pRayAdd); r.setBindGroup(0, vi === 0 ? bgRayAdd0 : bgRayAdd1); r.draw(3); r.end();
+        r.setPipeline(pRayAddXR); r.setBindGroup(0, vi === 0 ? bgRayAdd0 : bgRayAdd1); r.draw(3); r.end();
       }
       const hm = pose.transform.matrix;
       const ex = vm[12] - hm[12], ey = vm[13] - hm[13], ez = vm[14] - hm[14];
