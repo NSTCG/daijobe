@@ -635,7 +635,7 @@ struct GO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @
 // ---------------------------------------------------------------- fish + mantas
 const W_ANIM = S_B + /*wgsl*/`
 struct VI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) b: vec4f };
-struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f, @location(3) @interpolate(flat) sd: f32, @location(4) lt: f32 };
+struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f, @location(3) @interpolate(flat) sd: f32, @location(4) lt: f32, @location(5) topF: f32 };
 @vertex fn vsFish(i: VI) -> VO {
   var o: VO;
   let s = i.b.x; let h = vec3f(hs(s), hs(s + .37), hs(s + .71));
@@ -668,7 +668,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   l.z += sin(t * 9. + s * 50. + l.x * 5.) * .22 * (.25 * i.b.z - l.x);
   let w = fp + T * l.x + Up * l.y + S * l.z;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = T * i.n.x + Up * i.n.y + S * i.n.z; o.op = i.p; o.sd = s;
-  o.lt = shadow1(w);
+  o.lt = shadow1(w); o.topF = 0.;
   return o;
 }
 @fragment fn fsFish(i: VO) -> @location(0) vec4f {
@@ -687,47 +687,87 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let t = g.cam.w; let R = i.a.w; let sz = i.b.z;
   let ta = t * i.b.y + i.b.x;
   let P = i.a.xyz + vec3f(R * cos(ta), 2.5 * sin(2. * ta + i.b.w), R * .75 * sin(ta));
-  let T = normalize(vec3f(-R * sin(ta), 5. * cos(2. * ta + i.b.w) * 1., R * .75 * cos(ta))) * sign(i.b.y);
+  let T = normalize(vec3f(-R * sin(ta), 5. * cos(2. * ta + i.b.w), R * .75 * cos(ta))) * sign(i.b.y);
   var S = normalize(cross(vec3f(0., 1., 0.), T)); var Up = cross(T, S);
   let bank = -.28 * sign(i.b.y);
   let S2 = S * cos(bank) + Up * sin(bank); Up = Up * cos(bank) - S * sin(bank); S = S2;
   let u = i.n.w; let au = abs(u);
-  let fp = t * 1.25 + i.b.w * 5. - au * 1.2;
-  let amp = .36 * pow(au, 1.6);
+  let basePh = t * 1.25 + i.b.w * 5.;
+  let fp = basePh - au * 1.25 - i.p.z * .42;
+  let amp = .35 * pow(au, 1.55);
   var l = i.p;
-  l.y += amp * sin(fp) - .1 * sin(t * 1.25 + i.b.w * 5.);
-  let tail = ss(-.5, -1.9, l.z) * step(au, .001);
-  l.x += tail * sin(t * .8 + l.z * 2.) * .12;
-  let sl = (.576 * pow(au, .6) * sin(fp) - .43 * pow(au, 1.6) * cos(fp)) * sign(u);
+  l.y += amp * sin(fp) - .085 * sin(basePh);
+  let tail = ss(-.45, -2.05, l.z) * step(au, .001);
+  l.x += tail * sin(t * .85 + l.z * 2.2 + i.b.w * 4.) * .13;
+  l.y += tail * cos(t * .7 + l.z * 1.8 + i.b.w * 4.) * .045;
+  let sl = (.542 * pow(max(au, .001), .55) * sin(fp) - .438 * pow(au, 1.55) * cos(fp)) * sign(u);
   let ln = normalize(vec3f(i.n.x - sl * i.n.y, i.n.y + sl * i.n.x, i.n.z));
   let w = P + (S * l.x + Up * l.y + T * l.z) * sz;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = S * ln.x + Up * ln.y + T * ln.z; o.op = i.p; o.sd = i.b.w;
-  o.lt = 1.;
+  o.lt = 1.; o.topF = i.n.y;
   return o;
 }
 @fragment fn fsManta(i: VO) -> @location(0) vec4f {
   let dist = length(i.wp - g.cam.xyz);
   var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
-  let tx = textureSample(tD, sR, i.op.xz * .9 + i.sd);
-  let n = normalize(i.n + (vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .5); let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
+  let p = i.op; let ax = abs(p.x);
+  let tx = textureSample(tD, sR, p.xz * 1.15 + i.sd);
+  let tx2 = textureSample(tD, sR, p.xz * 4.4 - i.sd * 1.37);
+  let n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .11 + (vec3f(tx2.r, 0., tx2.g) - vec3f(.5, 0., .5)) * .07));
+  let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   let z = zone(i.wp); let vv = vol(i.wp);
-  let top = ss(-.2, .25, normalize(i.n).y);
-  let au = abs(i.op.x);
-  let gill = ss(.25, .0, abs(au - .13) * 8.) * ss(.04, .12, i.op.z) * ss(.34, .26, i.op.z) * ss(.2, .8, sin(i.op.z * 110.));
-  var belly = vec3f(.13, .17, .21) * (.6 + .6 * tx.b) * (1. - .7 * gill);
-  belly = mix(belly, vec3f(.05, .08, .11), sat(ss(.45, .9, au + tx.a * .35) + ss(-.1, -.4, i.op.z + tx.b * .2) * .7));
-  var back = vec3f(.04, .065, .10) + vec3f(.10, .16, .2) * ss(.5, .75, tx.a);
-  back = mix(back, vec3f(.36, .46, .52), ss(.25, .0, abs(au - .26) * 3.5 + abs(i.op.z - .12) * 5.) * .8);
+  let top = ss(-.18, .22, i.topF);
+  let tailMask = ss(-.42, -.54, p.z) * ss(.06, .02, ax);
+  let dorsFin = ss(-.30, -.38, p.z) * ss(.025, .045, p.y) * ss(.04, .01, ax);
+  let cephMask = ss(.45, .52, p.z) * ss(.19, .14, ax);
+  // dorsal back: velvety slate-charcoal with iconic sweeping silver-white shoulder chevrons
+  let chInner = ss(.052, .102, ax);
+  let chFront = ss(.40, .29, p.z + ax * .56);
+  let chRear = ss(-.06, .08, p.z + ax * .42 + (tx.a - .5) * .06);
+  let chOuter = ss(.56, .27, ax + (tx.b - .5) * .08);
+  let chev = chInner * chFront * chRear * chOuter * (1. - tailMask) * (1. - dorsFin);
+  let dust = ss(.58, .82, tx.a * .7 + tx2.b * .3) * ss(.18, .48, ax) * ss(.82, .52, ax) * ss(-.28, .08, p.z) * .22;
+  var back = vec3f(.024, .036, .054) * (.86 + .24 * tx.b + .10 * tx2.a);
+  back = mix(back, vec3f(.058, .084, .112), dust);
+  back = mix(back, vec3f(.58, .66, .71) * (.88 + .20 * tx.b), chev * .88);
+  back = mix(back, vec3f(.016, .024, .036), sat(tailMask + dorsFin));
+  // ventral belly: luminous pearl-white with 5 curved gill slits, smoky wing margins & unique belly spots
+  let gz = p.z - (ax - .13) * .18;
+  let gill = ss(.068, .092, ax) * ss(.215, .178, ax) * ss(.02, .058, gz) * ss(.34, .29, gz) * ss(.34, .84, sin(gz * 98.));
+  let edgeDark = sat(ss(.52, .90, ax + (tx.a - .5) * .16) * .88 + ss(-.12, -.38, p.z - ax * .18 + (tx.b - .5) * .12) * .82);
+  let bellySpot = ss(.69, .80, tx.a * .64 + tx2.b * .54) * ss(.02, .08, ax) * ss(.34, .18, ax) * ss(-.36, -.22, p.z) * ss(.06, -.06, p.z);
+  var belly = vec3f(.75, .80, .83) * (.91 + .14 * tx.b + .05 * tx2.a);
+  belly = mix(belly, vec3f(.08, .11, .14), gill * .86);
+  belly = mix(belly, vec3f(.12, .16, .20), bellySpot * .62);
+  belly = mix(belly, vec3f(.055, .082, .112), edgeDark * .84);
+  belly = mix(belly, vec3f(.022, .032, .045), tailMask);
   var alb = mix(belly, back, top);
+  // cephalic lobes (dark outer edge, silvery-white inner curl) + recessed mouth + obsidian eyes & spiracles
+  let cephIn = ss(.145, .085, ax) * cephMask;
+  alb = mix(alb, mix(vec3f(.032, .048, .068), vec3f(.62, .69, .73), cephIn * .82), cephMask * .85);
+  let mouth = ss(.115, .072, ax) * ss(.38, .44, p.z) * ss(.052, .016, abs(p.y)) * (1. - cephMask);
+  alb = mix(alb, vec3f(.014, .022, .030), mouth * .92);
+  let eye = ss(.028, .013, length(vec3f(ax - .156, p.y - .017, p.z - .456)));
+  let spiracle = ss(.022, .009, length(vec2f(ax - .132, p.z - .365))) * top;
+  alb = mix(alb, vec3f(.015, .022, .032), spiracle * .75);
+  alb = mix(alb, vec3f(.005, .008, .012), eye);
+  // underwater wet-skin lighting: caustics, seafloor bounce, dual-lobe specular & wing-edge SSS
   let E = sunE(i.wp.y, z);
+  let ndl = sat(dot(n, L));
   let ndv = sat(dot(n, V));
-  let ir = .5 + .5 * cos(TAU * (vec3f(0., .33, .67) + ndv * 1.1 + tx.a * 1.5 + .55));
+  let H = normalize(V + L);
+  let ndh = sat(dot(n, H));
   let fillN = vec3f(n.x, abs(n.y) * .55 + .25, n.z);
-  var c = alb * (E * sat(dot(n, L)) * (.3 + ca) + amb(i.wp, fillN, vv.g, z) * 1.1 + side(i.wp, n, 1., z) * .8);
-  c += ir * vec3f(.35, .16, .6) * (.07 + .22 * tx.b) * (.4 + E.g * .2 * ca.g) * (1. - top * .3);
-  c += E * pow(sat(dot(n, normalize(V + L))), 30.) * .5 * (.3 + ca);
   let sky = amb(i.wp, vec3f(0., 1., 0.), vv.g, z);
-  c += alb * sky * ca * .45 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
+  var c = alb * (E * ndl * (.28 + ca * 1.15) + amb(i.wp, fillN, vv.g, z) * 1.15 + side(i.wp, n, 1., z) * .78);
+  c += alb * sky * (.36 + ca * .48) * (1. - top) * .48;
+  let thin = sat(ss(.40, .92, ax) + ss(-.14, -.38, p.z) * .55) * (1. - tailMask);
+  let backLit = pow(sat(dot(-L, V) * .5 + .5), 2.5) * ss(.25, -.4, dot(n, L));
+  c += vec3f(.12, .38, .44) * E * thin * (.12 + .35 * backLit);
+  let wetSpec = pow(ndh, 88.) * .95 + pow(ndh, 16.) * .16;
+  c += E * (wetSpec * (1. - (1. - top) * .35) + pow(ndh, 140.) * 2.2 * eye) * (.35 + ca * .85);
+  c += sky * pow(1. - ndv, 3.2) * (.40 + .16 * top);
+  if (LOW) { return fin(fogFast(c, i.wp, z, vv.g)); }
   return fin(fog(c, i.wp, z));
 }
 
@@ -749,66 +789,68 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let ln = normalize(vec3f(i.n.x, i.n.y - sl * i.n.z, i.n.z + sl * i.n.y));
   let w = P + (S * l.x + Up * l.y + T * l.z) * sz;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = S * ln.x + Up * ln.y + T * ln.z; o.op = i.p; o.sd = i.b.w;
-  o.lt = 1.;
+  o.lt = 1.; o.topF = i.n.y;
   return o;
 }
 @fragment fn fsOrca(i: VO) -> @location(0) vec4f {
   let dist = length(i.wp - g.cam.xyz);
   var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
-  let tx = textureSample(tD, sR, i.op.xz * .85 + i.sd);
-  let tx2 = textureSample(tD, sR, i.op.zy * 2.1 - i.sd * 1.7);
-  // smooth taut wet skin with very subtle micro-variation
-  let n = normalize(i.n + (vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .12);
+  let p = i.op; let ax = abs(p.x);
+  let tx = textureSample(tD, sR, p.xz * .9 + i.sd);
+  let tx2 = textureSample(tD, sR, p.zy * 2.2 - i.sd * 1.7);
+  let txF = textureSample(tD, sR, p.xz * 4.8 + i.sd * 2.3);
+  // mirror-taut wet cetacean skin with ultra-subtle micro-tension bump
+  let n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .07 + (vec3f(txF.r, 0., txF.g) - vec3f(.5, 0., .5)) * .03));
   let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   let z = zone(i.wp); let vv = vol(i.wp);
-  let p = i.op; let ax = abs(p.x);
 
-  // --- anatomical masks (matched to meshOrca)
-  // keep pectoral flippers solid black
-  let isPec = ss(.18, .25, ax) * ss(.55, .38, p.z) * ss(-.08, .06, p.z) * ss(.02, -.08, p.y);
-  // keep dorsal fin solid black
-  let isDorsal = ss(.16, .24, p.y) * ss(.14, -.02, p.z) * ss(-.38, -.20, p.z);
+  // --- anatomical masks (matched to upgraded meshOrca)
+  let isPec = ss(.17, .24, ax) * ss(.58, .38, p.z) * ss(-.08, .06, p.z) * ss(.02, -.08, p.y);
+  let isDorsal = ss(.16, .24, p.y) * ss(.16, -.02, p.z) * ss(-.40, -.20, p.z);
 
-  // 1. White chin & belly (narrows slightly between flippers, runs from jaw to tail stock)
-  let bellyW = mix(.14, .09, ss(.55, .25, p.z) * ss(-.10, .18, p.z));
-  let belly = ss(.02, -.06, p.y + .035 * ss(.4, 1.05, p.z)) * ss(bellyW + .04, bellyW - .02, ax) * ss(-0.82, -.55, p.z) * ss(1.08, .92, p.z);
+  // 1. Crisp white chin, throat & belly (narrows between paddle flippers)
+  let bellyW = mix(.145, .088, ss(.56, .24, p.z) * ss(-.10, .18, p.z));
+  let belly = ss(.02, -.058, p.y + .036 * ss(.40, 1.06, p.z)) * ss(bellyW + .035, bellyW - .015, ax) * ss(-.82, -.55, p.z) * ss(1.10, .94, p.z);
 
   // 2. Iconic upward-sweeping white flank/loin patch
   let fz = (p.z + .42) * 1.35;
-  let fy = (p.y + .01 - .14 * ss(-.20, -.68, p.z)) * 2.4;
-  let flank = ss(.36, .24, length(vec2f(fz, fy))) * ss(.06, .13, ax) * ss(-.08, .02, p.y + .09);
+  let fy = (p.y + .01 - .145 * ss(-.20, -.68, p.z)) * 2.35;
+  let flank = ss(.36, .25, length(vec2f(fz, fy))) * ss(.06, .13, ax) * ss(-.08, .02, p.y + .09);
 
-  // 3. Elongated tilted white eye patch (above & behind the eye)
-  let ez = (p.z - .72) * 1.1;
-  let ey = (p.y - .045 - (p.z - .72) * .12) * 3.1;
-  let eyePatch = ss(.20, .13, length(vec2f(ez, ey))) * ss(.11, .17, ax);
+  // 3. Crisp elongated tilted white eye patch (above & behind the eye)
+  let ez = (p.z - .71) * 1.12;
+  let ey = (p.y - .046 - (p.z - .71) * .12) * 3.15;
+  let eyePatch = ss(.205, .145, length(vec2f(ez, ey))) * ss(.11, .17, ax);
 
-  // 4. Feathered ash-grey saddle patch behind the dorsal fin
-  let sz = (p.z + .34) * 1.45;
-  let sy = (ax - .02) * 2.1;
-  let saddle = ss(.34, .14, length(vec2f(sz, sy)) + (tx.a - .5) * .12) * ss(.02, .12, p.y) * (1. - isDorsal);
+  // 4. Feathered smoky ash-grey saddle patch behind the dorsal fin
+  let sz = (p.z + .34) * 1.42;
+  let sy = (ax - .02) * 2.05;
+  let saddle = ss(.35, .15, length(vec2f(sz, sy)) + (tx.a - .5) * .12) * ss(.02, .12, p.y) * (1. - isDorsal);
 
-  // 5. White underside of tail flukes with crisp dark trailing/leading margin
-  let flukeMask = ss(-.94, -1.04, p.z) * ss(.0, -.045, p.y) * ss(-.1, -.55, normalize(i.n).y);
-  let flukeMargin = ss(.48, .34, ax) * ss(-1.32, -1.16, p.z) * ss(-.98, -1.06, p.z);
+  // 5. Crisp white underside of horizontal tail flukes framed by sharp black margin (local topF stays locked on rolls/dives)
+  let flukeMask = ss(-.94, -1.03, p.z) * ss(-.08, -.42, i.topF);
+  let flukeMargin = ss(.50, .36, ax) * ss(-1.34, -1.16, p.z) * ss(-.97, -1.06, p.z);
   let flukeWhite = flukeMask * flukeMargin;
 
-  // 6. Subtle pale rake marks / social scars on upper flanks
-  let scar = ss(.76, .88, tx2.b) * ss(.62, .78, tx.a) * ss(-.04, .12, p.y) * .22;
+  // 6. Subtle pale tooth-rake social scars, jaw crease & dorsal blowhole crescent
+  let scar = ss(.75, .88, tx2.b) * ss(.60, .78, tx.a) * ss(-.04, .12, p.y) * .24;
+  let jaw = ss(.014, .004, abs(p.y + .055 - (p.z - .88) * .12)) * ss(.72, .86, p.z) * ss(1.13, 1.02, p.z) * ss(.05, .13, ax);
+  let blowhole = ss(.030, .010, length(vec2f(ax * 1.1, (p.z - .742) * 1.4))) * ss(.18, .25, p.y);
 
-  // 7. Dark eye (just in front of/below the white eye patch)
-  let eye = ss(.028, .012, length(vec2f(p.z - .87, p.y - .015))) * ss(.12, .18, ax);
+  // 7. Glossy dark eye on eye dome
+  let eye = ss(.024, .012, length(vec3f(ax - .174, p.y - .010, p.z - .872)));
 
-  // --- compose realistic wet skin albedo
-  var alb = vec3f(.016, .022, .032) * (.88 + .24 * tx.b);
-  alb = mix(alb, vec3f(.25, .30, .34) * (.9 + .2 * tx.a), saddle * .62);
+  // --- compose AAA wet cetacean albedo
+  var alb = vec3f(.015, .021, .031) * (.88 + .20 * tx.b + .08 * txF.a);
+  alb = mix(alb, vec3f(.27, .32, .36) * (.9 + .18 * tx.a), saddle * .64);
   let whiteMask = sat((belly + flank + eyePatch + flukeWhite) * (1. - isPec) * (1. - isDorsal));
-  let whiteCol = vec3f(.86, .89, .91) * (.92 + .12 * tx.b);
+  let whiteCol = vec3f(.87, .90, .92) * (.93 + .10 * tx.b);
   alb = mix(alb, whiteCol, whiteMask);
-  alb += vec3f(.18, .21, .24) * scar * (1. - whiteMask);
-  alb = mix(alb, vec3f(.005, .007, .01), eye);
+  alb += vec3f(.19, .22, .25) * scar * (1. - whiteMask);
+  alb *= 1. - .65 * jaw - .72 * blowhole;
+  alb = mix(alb, vec3f(.004, .006, .010), eye);
 
-  // --- underwater lighting: crisp caustics, seafloor bounce, dual-lobe wet specular
+  // --- underwater lighting: crisp caustics, bright seafloor bounce, mirror-wet cetacean clearcoat
   let E = sunE(i.wp.y, z);
   let ndl = sat(dot(n, L));
   let ndv = sat(dot(n, V));
@@ -816,20 +858,17 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let ndh = sat(dot(n, H));
   let fillN = vec3f(n.x, abs(n.y) * .55 + .25, n.z);
 
-  var c = alb * (E * ndl * (.28 + ca * 1.15) + amb(i.wp, fillN, vv.g, z) * 1.15 + side(i.wp, n, 1., z) * .75);
-  // subtle seafloor caustic bounce onto white belly & fluke undersides
-  let under = ss(.1, -.6, n.y);
+  var c = alb * (E * ndl * (.28 + ca * 1.18) + amb(i.wp, fillN, vv.g, z) * 1.15 + side(i.wp, n, 1., z) * .76);
+  let under = ss(.12, -.55, n.y);
   let sky = amb(i.wp, vec3f(0., 1., 0.), vv.g, z);
-  c += alb * sky * (.35 + ca * .45) * under * .45;
+  c += alb * sky * (.38 + ca * .50) * under * .50;
 
-  // dual-lobe wet skin specular (broad rubbery sheen + tight sun glint)
-  let specTight = pow(ndh, 72.) * 1.15;
-  let specBroad = pow(ndh, 14.) * .18;
-  c += E * (specTight + specBroad) * (.35 + ca * .85) * (1. - whiteMask * .35);
+  let specTight = pow(ndh, 110.) * 1.45;
+  let specBroad = pow(ndh, 16.) * .22;
+  c += E * ((specTight + specBroad) * (1. - whiteMask * .34) + pow(ndh, 160.) * 2.5 * eye) * (.35 + ca * .88);
 
-  // grazing-angle water/sky Fresnel reflection
-  let fres = pow(1. - ndv, 3.2);
-  c += sky * fres * (.42 + .18 * (1. - whiteMask));
+  let fres = pow(1. - ndv, 3.1);
+  c += sky * fres * (.46 + .20 * (1. - whiteMask));
 
   if (LOW) { return fin(fogFast(c, i.wp, z, vv.g)); }
   return fin(fog(c, i.wp, z));
@@ -854,29 +893,76 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let ln = normalize(vec3f(i.n.x - sl * i.n.z, i.n.y, i.n.z + sl * i.n.x));
   let w = P + (S * l.x + Up * l.y + T * l.z) * sz;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = S * ln.x + Up * ln.y + T * ln.z; o.op = i.p; o.sd = i.b.w;
-  o.lt = 1.;
+  o.lt = 1.; o.topF = i.n.y;
   return o;
 }
 @fragment fn fsHammerhead(i: VO) -> @location(0) vec4f {
   let dist = length(i.wp - g.cam.xyz);
   var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
-  let tx = textureSample(tD, sR, i.op.xz * 1.4 + i.sd);
-  let n = normalize(i.n + (vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .25);
+  let p = i.op; let ax = abs(p.x);
+  let tx = textureSample(tD, sR, p.xz * 1.35 + i.sd);
+  let tx2 = textureSample(tD, sR, p.xz * 6.2 - i.sd * 1.6);
+  let txS = textureSample(tD, sR, p.zy * 2.4 + i.sd * 1.1);
+  // fine dermal denticle sharkskin micro-bump
+  let n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .09 + (vec3f(tx2.r, 0., tx2.g) - vec3f(.5, 0., .5)) * .06));
   let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   let z = zone(i.wp); let vv = vol(i.wp);
-  let p = i.op; let ax = abs(p.x);
-  // countershaded olive-slate back to pale belly + dark eyes at cephalofoil tips
-  let top = ss(-.06, .06, p.y);
-  var alb = mix(vec3f(.56, .62, .64), vec3f(.14, .19, .22) * (.85 + .3 * tx.b), top);
-  let gill = ss(.05, .0, abs(p.y)) * ss(.42, .48, p.z) * ss(.72, .66, p.z) * ss(.3, .85, sin(p.z * 95.));
-  alb *= 1. - .45 * gill;
-  let eye = ss(.05, .02, length(vec2f(ax - .43, p.z - .90)));
-  alb = mix(alb, vec3f(.01, .015, .02), eye);
+
+  // authentic Sphyrna mokarran countershading: deep oceanic bronze-slate dorsal -> soft matte pearl belly
+  let ySplit = -.024 + .026 * sin(p.z * 5.0 + i.sd * 4.0) + (tx.a - .5) * .042;
+  let hammerMask = ss(.76, .88, p.z) * ss(.14, .24, ax);
+  let top = mix(ss(ySplit - .042, ySplit + .048, p.y), ss(-.08, .24, i.topF), hammerMask * .85);
+  var dorsal = mix(vec3f(.085, .125, .155), vec3f(.155, .172, .158), tx.a * .55 + txS.b * .25);
+  dorsal *= .84 + .26 * tx.b + .08 * tx2.a;
+  // subtle silvery lateral line along mid-flank
+  let latLine = ss(.028, .004, abs(p.y - (ySplit + .024))) * ss(.48, .28, p.z) * ss(-.88, -.60, p.z) * (1. - hammerMask);
+  dorsal = mix(dorsal, vec3f(.26, .31, .34), latLine * .36);
+  var belly = vec3f(.44, .50, .54) * (.90 + .14 * tx.b + .05 * tx2.a);
+  var alb = mix(belly, dorsal, top);
+
+  // dusky charcoal fin tips & trailing margins (dorsal sail, pectorals, caudal tips)
+  let finTip = sat(ss(.34, .56, p.y) + ss(.42, .64, ax) * ss(.44, .18, p.z) + ss(-1.14, -1.36, p.z));
+  alb = mix(alb, vec3f(.035, .052, .068), finTip * .64);
+
+  // subtle pale reef/battle scars along dorsal flanks
+  let scar = ss(.78, .90, txS.b) * ss(.62, .80, tx.a) * top * (1. - hammerMask) * .12;
+  alb += vec3f(.10, .12, .14) * scar;
+
+  // 5 crisp vertical gill slits on lateral neck
+  let gill = ss(.056, .005, abs(p.y + .005)) * ss(.44, .49, p.z) * ss(.72, .67, p.z) * ss(.08, .13, ax) * ss(.32, .84, sin(p.z * 112.));
+  alb *= 1. - .74 * gill;
+
+  // recessed ventral parabolic shark mouth & twin narial grooves on front hammer edge
+  let mz = .835 - ax * ax * 13.5;
+  let mouth = ss(.026, .007, abs(p.z - mz)) * ss(-.012, -.048, p.y) * ss(.092, .062, ax);
+  let narial = ss(.042, .012, abs(ax - .305)) * ss(.018, .004, abs(p.y + .004)) * ss(.92, .99, p.z);
+  alb = mix(alb, vec3f(.025, .032, .042), sat(mouth * .90 + narial * .68));
+
+  // realistic hammerhead eyes at outer cephalofoil tips: dark socket -> metallic golden-amber iris -> obsidian pupil
+  let eyeD = length(vec3f(ax - .468, p.y + .006, p.z - .878));
+  let eyeRim = ss(.033, .022, eyeD);
+  let eyeIris = ss(.024, .016, eyeD);
+  let eyePupil = ss(.0135, .007, length(vec3f(ax - .481, p.y + .006, p.z - .880)));
+  alb = mix(alb, vec3f(.04, .06, .07), eyeRim * .72);
+  alb = mix(alb, vec3f(.56, .43, .16) * (.9 + .2 * tx2.b), eyeIris);
+  alb = mix(alb, vec3f(.004, .006, .010), eyePupil);
+
+  // --- AAA underwater lighting: calibrated caustics, subtle belly bounce, crisp denticle specular
   let E = sunE(i.wp.y, z);
-  let fillN = vec3f(n.x, abs(n.y) * .55 + .25, n.z);
-  var c = alb * (E * sat(dot(n, L)) * (.3 + ca) + amb(i.wp, fillN, vv.g, z) * 1.15 + side(i.wp, n, 1., z) * .8);
-  c += E * pow(sat(dot(n, normalize(V + L))), 32.) * .45 * (.3 + ca);
-  c += amb(i.wp, vec3f(0., 1., 0.), vv.g, z) * pow(1. - sat(dot(n, V)), 3.) * .3;
+  let ndl = sat(dot(n, L));
+  let ndv = sat(dot(n, V));
+  let H = normalize(V + L);
+  let ndh = sat(dot(n, H));
+  let fillN = vec3f(n.x, abs(n.y) * .50 + .20, n.z);
+  let sky = amb(i.wp, vec3f(0., 1., 0.), vv.g, z);
+  var c = alb * (E * ndl * (.26 + ca * .85) + amb(i.wp, fillN, vv.g, z) * .84 + side(i.wp, n, 1., z) * .48);
+  let under = ss(.12, -.55, n.y);
+  c += alb * sky * (.24 + ca * .32) * under * .24;
+  let backLit = pow(sat(dot(-L, V) * .5 + .5), 2.4) * ss(.25, -.4, dot(n, L));
+  c += vec3f(.09, .24, .28) * E * finTip * (.05 + .18 * backLit);
+  let wetSpec = (pow(ndh, 76.) * .42 + pow(ndh, 16.) * .07) * (1. - (1. - top) * .35);
+  c += E * (wetSpec + pow(ndh, 150.) * 1.4 * eyeIris) * (.32 + ca * .62);
+  c += sky * pow(1. - ndv, 3.2) * (.18 + .10 * top);
   if (LOW) { return fin(fogFast(c, i.wp, z, vv.g)); }
   return fin(fog(c, i.wp, z));
 }
@@ -892,91 +978,120 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   let bank = -.15 * sign(i.b.y);
   let S2 = S * cos(bank) + Up * sin(bank); Up = Up * cos(bank) - S * sin(bank); S = S2;
   let wgt = i.n.w;
-  let ph = t * 3.4 + i.b.w * 6.28 - wgt * 4.6;
+  let ph = t * 3.4 + i.b.w * 6.28 - wgt * 4.4;
   var l = i.p;
-  l.x += sin(ph) * wgt * .26;
-  // subtle feathery gill flutter
-  let gill = ss(.20, .34, abs(i.p.x)) * ss(.34, .46, i.p.z) * ss(.72, .60, i.p.z);
-  l.z += sin(t * 6.0 + i.b.w * 12. + abs(i.p.x) * 8.) * gill * .035;
-  let sl = -cos(ph) * wgt * .5;
+  l.x += sin(ph) * wgt * .24 - sin(t * 3.4 + i.b.w * 6.28) * (1. - wgt) * .018;
+  // feathery gill flutter (masked strictly to gill stalks above ventral plane, never legs)
+  let gill = ss(.17, .28, abs(i.p.x)) * ss(.24, .40, i.p.z) * ss(.68, .54, i.p.z) * ss(-.04, .03, i.p.y);
+  l.z += sin(t * 4.8 + i.b.w * 12. + abs(i.p.x) * 8.) * gill * .026;
+  l.y += cos(t * 3.8 + i.b.w * 12. + abs(i.p.x) * 6.) * gill * .012;
+  // gentle salamander limb paddle
+  let leg = ss(.14, .26, abs(i.p.x)) * ss(-.02, -.06, i.p.y) * ss(.38, .22, i.p.z) * ss(-.58, -.42, i.p.z);
+  l.z += sin(t * 2.5 + i.b.w * 9. + sign(i.p.x) * 1.6 + step(0., i.p.z) * 3.14159) * .022 * leg;
+  let sl = -cos(ph) * wgt * .46;
   let ln = normalize(vec3f(i.n.x - sl * i.n.z, i.n.y, i.n.z + sl * i.n.x));
   let w = P + (S * l.x + Up * l.y + T * l.z) * sz;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = S * ln.x + Up * ln.y + T * ln.z; o.op = i.p; o.sd = i.b.w;
-  o.lt = 1.;
+  o.lt = 1.; o.topF = i.n.y;
   return o;
 }
 @fragment fn fsAxolotl(i: VO) -> @location(0) vec4f {
   let dist = length(i.wp - g.cam.xyz);
   var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
-  let tx = textureSample(tD, sR, i.op.xz * 1.15 + i.sd);
-  let n = normalize(i.n + (vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .08); let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
-  let z = zone(i.wp); let vv = vol(i.wp);
   let p = i.op; let ax = abs(p.x); let t = g.cam.w;
+  let tx = textureSample(tD, sR, p.xz * 1.25 + i.sd);
+  let tx2 = textureSample(tD, sR, p.xz * 5.2 - i.sd * 1.4);
+  let txS = textureSample(tD, sR, p.zy * 2.8 + i.sd * 1.2);
+  // silky wet amphibious skin micro-grain
+  let n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .06 + (vec3f(tx2.r, 0., tx2.g) - vec3f(.5, 0., .5)) * .03));
+  let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
+  let z = zone(i.wp); let vv = vol(i.wp);
 
-  // --- anatomical masks (matched to updated meshAxolotl)
-  let gill = ss(.17, .26, ax) * ss(.24, .40, p.z) * ss(.66, .52, p.z) * ss(-.06, .02, p.y);
-  let gillTip = ss(.28, .46, ax) * gill;
-  let crest = ss(.04, .012, ax) * max(ss(.075, .14, p.y) * ss(.44, .32, p.z), ss(-.055, -.11, p.y) * ss(-.30, -.42, p.z));
+  // --- anatomical masks (matched to upgraded meshAxolotl)
+  let gill = ss(.16, .25, ax) * ss(.20, .38, p.z) * ss(.68, .52, p.z) * ss(-.06, .02, p.y);
+  let gillTip = ss(.27, .48, ax) * gill;
+  let crest = ss(.04, .012, ax) * max(ss(.075, .14, p.y) * ss(.46, .32, p.z), ss(-.055, -.11, p.y) * ss(-.28, -.42, p.z));
   let belly = ss(.02, -.10, p.y);
 
-  // pearlescent leucistic base: soft warm-cream underside -> blush-rose back
-  var alb = mix(vec3f(.98, .88, .90), vec3f(.95, .66, .76), ss(-.06, .12, p.y) * (.72 + .28 * tx.b));
-  alb = mix(alb, vec3f(1., .95, .94), belly * .45);
+  // realistic rich leucistic rose-pink & warm peach dermal base (calibrated for ACES so it never blows out to white)
+  var alb = mix(vec3f(.72, .46, .54), vec3f(.64, .30, .43), ss(-.06, .13, p.y) * (.72 + .22 * tx.b + .08 * tx2.a));
+  alb = mix(alb, vec3f(.80, .63, .66), belly * .45);
+  // subtle subcutaneous rosy mottling on back & brow
+  alb = mix(alb, vec3f(.78, .28, .44), ss(.54, .82, tx.a * .65 + txS.b * .35) * ss(-.02, .10, p.y) * (1. - gill) * .28);
 
-  // subtle golden-rose freckles along upper flanks & head
-  let spNoise = fract(sin(dot(floor(p.xz * 26. + i.sd * 10.), vec2f(12.9898, 78.233))) * 43758.5453);
-  let spots = step(.86, spNoise) * ss(-.01, .08, p.y) * (1. - gill) * ss(.92, .72, p.z);
-  alb = mix(alb, vec3f(1., .76, .52), spots * .55);
+  // delicate golden-amber leucistic iridophore freckles along brow, back & upper flanks
+  let spNoise = fract(sin(dot(floor(p.xz * 28. + i.sd * 10.), vec2f(12.9898, 78.233))) * 43758.5453);
+  let spots = step(.865, spNoise) * ss(-.01, .08, p.y) * (1. - gill) * ss(.88, .70, p.z);
+  alb = mix(alb, vec3f(.86, .58, .30), spots * .56);
 
-  // rich coral-crimson gills & delicate translucent fin crest
-  alb = mix(alb, mix(vec3f(.98, .20, .42), vec3f(1., .62, .45), gillTip), gill);
-  alb = mix(alb, vec3f(1., .78, .86), crest * .65);
+  // vivid vascular raspberry-crimson gill stalks -> warm coral-rose feathery fimbriae tips
+  let gillCol = mix(vec3f(.74, .07, .22), vec3f(.90, .30, .34), gillTip) * (.90 + .18 * tx2.b);
+  alb = mix(alb, gillCol, gill);
+  // translucent silky ribbon crest with delicate radial fin veins
+  let finVein = .5 + .5 * sin(p.z * 42. + abs(p.y) * 18. + tx.a * 3.);
+  let crestCol = mix(vec3f(.76, .42, .56), vec3f(.84, .58, .66), ss(.11, .22, abs(p.y)) * .62 + finVein * .18);
+  alb = mix(alb, crestCol, crest * .76);
 
-  // --- cute upturned smiley mouth (curves gently upward toward the cheeks)
-  let mArcY = -.048 + .026 * ss(.02, .16, ax);
-  let mArcZ = .955 - .11 * ss(.0, .18, ax);
-  let mouth = ss(.015, .004, abs(p.y - mArcY)) * ss(.038, .010, abs(p.z - mArcZ)) * ss(.175, .135, ax) * ss(.80, .86, p.z);
-  let cheekBlush = ss(.085, .01, length(vec2f(ax - .155, p.z - .81))) * ss(.04, -.04, p.y);
-  alb = mix(alb, vec3f(1., .42, .56), cheekBlush * .45);
-  alb = mix(alb, vec3f(.24, .06, .11), mouth * .92);
+  // --- ADORABLE EXPRESSIVE EMOJI FACE (◕ ◡ ◕ / cute :3 smile, rosy kawaii blushes, tiny nostrils, sparkling catchlights)
+  let faceZone = ss(.835, .895, p.z);
+  let uSm = clamp(ax / .135, 0., 1.);
+  let smY = -.025 - .007 * sin(uSm * 3.14159) + .022 * uSm * uSm;
+  let smileLine = ss(.0115, .0038, abs(p.y - smY)) * ss(.142, .118, ax) * faceZone;
+  let smileDimple = ss(.017, .005, length(vec2f(ax - .128, p.y + .004))) * faceZone;
+  let lipTint = ss(.028, .006, abs(p.y - (smY - .010))) * ss(.135, .08, ax) * faceZone;
+  let blushD = length(vec3f((ax - .168) * 1.15, (p.y - .004) * 1.95, (p.z - .872) * 1.35));
+  let cheekBlush = ss(.080, .012, blushD);
+  let nostril = ss(.0105, .004, length(vec3f(ax - .036, p.y - .004, p.z - .992)));
+  alb = mix(alb, vec3f(.86, .28, .44), lipTint * .30);
+  alb = mix(alb, vec3f(.90, .18, .36), cheekBlush * .68);
+  alb = mix(alb, vec3f(.42, .10, .18), nostril * .72);
+  alb = mix(alb, vec3f(.14, .02, .06), sat(smileLine * .96 + smileDimple * .56));
 
-  // glossy dark bead eyes with a crisp white catchlight
-  let eyeD = length(vec2f(ax - .172, p.z - .852));
-  let eye = ss(.042, .022, eyeD) * ss(.035, .062, p.y);
-  let eyeHl = ss(.014, .004, length(vec2f(ax - .164, p.z - .862))) * ss(.055, .072, p.y);
-  alb = mix(alb, vec3f(.01, .012, .02), eye);
-  alb = mix(alb, vec3f(1., .98, .96), eyeHl);
+  // big kawaii glossy bead eyes on sculpted eye domes with dreamy lower iris sheen + dual starlight catchlights
+  let eyeD = length(vec3f(ax - .162, p.y - .056, p.z - .875));
+  let eyeRim = ss(.052, .036, eyeD) * ss(.048, .078, p.y);
+  let eye = ss(.041, .031, eyeD);
+  let irisSheen = ss(.028, .011, length(vec3f(ax - .166, p.y - .038, p.z - .895))) * eye;
+  let eyeHl1 = ss(.0155, .007, length(vec3f(ax - .150, p.y - .070, p.z - .900))) * eye;
+  let eyeHl2 = ss(.0082, .003, length(vec3f(ax - .176, p.y - .044, p.z - .898))) * eye;
+  let sparkle = sat(eyeHl1 + eyeHl2);
+  alb = mix(alb, vec3f(.62, .28, .42), eyeRim * .36);
+  alb = mix(alb, vec3f(.008, .010, .018), eye);
+  alb = mix(alb, vec3f(.12, .14, .34), irisSheen * .68);
+  alb = mix(alb, vec3f(.95, .96, 1.), sparkle);
 
-  // --- underwater lighting + subsurface scattering
+  // --- calibrated underwater lighting + delicate fleshy subsurface + crisp wet clearcoat (zero whitewash)
   let E = sunE(i.wp.y, z);
   let ndv = sat(dot(n, V));
   let ndl = dot(n, L);
-  let fillN = vec3f(n.x, abs(n.y) * .55 + .25, n.z);
-  var c = alb * (E * sat(ndl) * (.3 + ca) + amb(i.wp, fillN, vv.g, z) * 1.25 + side(i.wp, n, 1., z) * .85);
-  // warm fleshy subsurface wrap light
+  let fillN = vec3f(n.x, abs(n.y) * .50 + .20, n.z);
+  var c = alb * (E * sat(ndl) * (.26 + ca * .80) + amb(i.wp, fillN, vv.g, z) * .80 + side(i.wp, n, 1., z) * .42);
   let sss = pow(sat(-ndl * .5 + .5), 2.) * (1. - eye);
-  c += vec3f(1., .45, .58) * sss * (E.g * .35 + .08) * (.55 + crest * .8 + gill * .6);
+  let backLit = pow(sat(dot(-L, V) * .5 + .5), 2.2) * (1. - eye);
+  c += vec3f(.92, .26, .42) * (sss * (E.g * .16 + .03) + backLit * E * .14 * (crest + gill * .85)) * (.35 + crest * .55 + gill * .45);
 
-  // --- stunning organic bioluminescence (traveling pulse from gills down the crest & tail)
-  let pulse = .65 + .35 * sin(t * 2.4 - p.z * 2.8 + i.sd * 6.28);
-  let gillPulse = .72 + .28 * sin(t * 3.8 + ax * 9.0 + i.sd * 12.);
-  let bioGill = mix(vec3f(1., .24, .48), vec3f(1., .74, .38), gillTip) * gill * (1.05 + .85 * gillTip) * gillPulse;
-  let bioCrest = mix(vec3f(1., .38, .62), vec3f(.45, .95, .88), ss(.35, -1.25, p.z)) * crest * .78 * pulse;
-  let bioSpots = vec3f(1., .82, .45) * spots * (.45 + .55 * pulse);
-  // slimy wet-skin clearcoat reflection + dual-lobe gel specular
-  let slime = 1. - gill * .8;
+  // restrained organic bioluminescence localized to gill tips, crest & freckles
+  let pulse = .72 + .28 * sin(t * 2.4 - p.z * 2.8 + i.sd * 6.28);
+  let gillPulse = .76 + .24 * sin(t * 3.8 + ax * 9.0 + i.sd * 12.);
+  let bioGill = mix(vec3f(.86, .14, .34), vec3f(.96, .42, .32), gillTip) * gill * (.24 + .32 * gillTip) * gillPulse;
+  let bioCrest = mix(vec3f(.86, .28, .48), vec3f(.32, .78, .76), ss(.35, -1.25, p.z)) * crest * .22 * pulse;
+  let bioSpots = vec3f(.92, .64, .32) * spots * (.18 + .22 * pulse);
+
+  // tight glossy wet amphibious clearcoat + gentle opalescent rim + eye starlight
+  let slime = 1. - gill * .78;
   let R = reflect(-V, n);
-  let rim = pow(1. - ndv, 2.6);
-  let fres = .04 + .96 * pow(1. - ndv, 3.2);
-  let envR = amb(i.wp, R, vv.g, z) * 1.15 + side(i.wp, R, 1., z) * .45;
-  let opal = mix(vec3f(1., .68, .82), vec3f(.62, .96, .92), rim);
+  let rim = pow(1. - ndv, 2.8);
+  let fres = .03 + .97 * pow(1. - ndv, 3.6);
+  let envR = amb(i.wp, R, vv.g, z) * .65 + side(i.wp, R, 1., z) * .25;
+  let opal = mix(vec3f(.88, .46, .64), vec3f(.42, .82, .80), rim);
   let ndh = sat(dot(n, normalize(V + L)));
-  let specSlimy = (pow(ndh, 140.) * 2.2 + pow(ndh, 18.) * .42) * slime;
+  let specSlimy = (pow(ndh, 125.) * .88 + pow(ndh, 24.) * .08) * slime;
 
   c += bioGill + bioCrest + bioSpots;
-  c += envR * fres * (.75 + .35 * ca) * slime;
-  c += opal * rim * (.45 + .25 * pulse) * (1. - eye * .8);
-  c += E * (specSlimy + pow(ndh, 90.) * 1.6 * eye) * (.4 + ca * .9);
+  c += vec3f(.85, .90, 1.) * sparkle * .42;
+  c += envR * fres * (.26 + .14 * ca) * slime;
+  c += opal * rim * (.16 + .08 * pulse) * (1. - eye * .85);
+  c += E * (specSlimy + pow(ndh, 110.) * 1.15 * eye) * (.32 + ca * .58);
 
   if (LOW) { return fin(fogFast(c, i.wp, z, vv.g)); }
   return fin(fog(c, i.wp, z));
@@ -996,45 +1111,75 @@ struct VO {
   @location(3) @interpolate(flat) kind: f32,
   @location(4) tint: vec3f,
   @location(5) @interpolate(flat) glow: f32,
-  @location(6) sd: f32
+  @location(6) sd: f32,
+  @location(7) topF: f32
 };
 @vertex fn vs(i: VI) -> VO {
   var o: VO;
   let t = g.cam.w;
-  let yaw = i.a.w; let sz = i.b.x; let ph = i.b.y * TAU; let spd = max(i.b.z, .3); let kind = i.b.w;
+  let yaw = i.a.w; let sz = i.b.x; let ph = i.b.y * TAU; let spd = max(i.b.z, 0.); let kind = i.b.w;
   let pitch = i.d.x; let bank = i.d.y;
+  let effort = clamp(i.d.z, 0., 1.5);
+  let seed = select(ph, i.d.w, abs(i.d.w) > .0001);
   let aux = clamp(i.n.w, 0., 1.);
   var l = i.p;
-  // the manta's area-weighted normals come out inward; turn them around (both solid 0 and ghost 8)
   let isMantaBody = kind < .5 || (kind > 7.5 && kind < 8.5);
-  var nn = select(i.n.xyz, -i.n.xyz, isMantaBody);
-  var bob = sin(t * .9 + ph) * .04;
+  var nn = i.n.xyz;
+  var bob = sin(t * .9 + seed) * .035;
   if (isMantaBody) {
-    // manta: exact match with world manta wing flap and normal tilt
+    // manta: organic wing flap with chordwise wave lag, long whip-tail sway & proper outward normal tilt
     let au = clamp(abs(i.n.w), 0., 1.);
-    let fp = t * 1.25 * spd + ph - au * 1.2;
-    l.y += .36 * pow(au, 1.6) * sin(fp) - .1 * sin(t * 1.25 * spd + ph);
-    let tail = ss(-.5, -1.9, l.z) * step(au, .001);
-    l.x += tail * sin(t * .8 + l.z * 2.) * .12;
-    let sl = (.576 * pow(au, .6) * sin(fp) - .43 * pow(au, 1.6) * cos(fp)) * sign(i.n.w);
+    let basePh = t * 1.25 * spd + ph;
+    let fp = basePh - au * 1.25 - l.z * .42;
+    let amp = (.32 + .12 * effort) * pow(au, 1.55);
+    l.y += amp * sin(fp) - (.07 + .03 * effort) * sin(basePh);
+    let tail = ss(-.45, -2.05, l.z) * step(au, .001);
+    l.x += tail * sin(t * .9 + l.z * 2.2 + seed) * (.11 + .05 * effort);
+    l.y += tail * cos(t * .7 + l.z * 1.8 + seed) * .04;
+    let sl = ((.32 + .12 * effort) * (1.55 * pow(max(au, .001), .55) * sin(fp) - 1.25 * pow(au, 1.55) * cos(fp))) * sign(i.n.w);
     nn = normalize(vec3f(nn.x - sl * nn.y, nn.y + sl * nn.x, nn.z));
-    bob = sin(t * .8 + ph) * .06;
+    bob = sin(t * .8 + seed) * .045;
   } else if (kind < 1.5) {
-    // hammerhead: a lateral S-wave growing toward the caudal fin
-    let w = pow(aux, 1.25);
-    l.x += sin(t * spd * 3.3 + ph - w * 4.2) * w * .26;
-    bob = sin(t * spd * 1.5 + ph) * .025;
+    // hammerhead: crisp lateral S-wave propulsion with head counter-sway & normal rotation
+    let w = aux;
+    let basePh = t * 3.6 * spd + ph;
+    let phS = basePh - w * 4.0;
+    let ampS = .21 + .14 * effort;
+    l.x += sin(phS) * w * ampS - sin(basePh) * (1. - w) * (.024 + .018 * effort);
+    let slS = -cos(phS) * w * (ampS * 1.85);
+    nn = normalize(vec3f(nn.x - slS * nn.z, nn.y, nn.z + slS * nn.x));
+    bob = sin(t * 1.3 + seed) * .02;
   } else if (kind < 2.5) {
-    // orca: a slow vertical undulation of the spine and flukes
-    let w = pow(aux, 1.4);
-    l.y += sin(t * spd * 1.9 + ph - w * 3.5) * w * .17;
-    bob = sin(t * spd * 1.1 + ph) * .05;
+    // orca: powerful dorsoventral fluke undulation + pectoral feathering + normal rotation
+    let w = aux;
+    let basePh = t * 2.2 * spd + ph;
+    let phO = basePh - w * 3.3;
+    let ampO = .18 + .13 * effort;
+    l.y += sin(phO) * w * ampO - sin(basePh) * (1. - w) * (.02 + .016 * effort);
+    let pecO = ss(.18, .48, abs(i.p.x)) * ss(.52, .32, i.p.z) * ss(-.08, .08, i.p.z);
+    l.y += sin(basePh + .65) * pecO * (.03 + .022 * effort);
+    let slO = -cos(phO) * w * (ampO * 1.8);
+    nn = normalize(vec3f(nn.x, nn.y - slO * nn.z, nn.z + slO * nn.y));
+    bob = sin(t * 1.0 + seed) * .035;
   } else if (kind < 3.5) {
-    // axolotl: salamander tail sweep + feathery gill flutter
-    let w = pow(aux, 1.35);
-    l.x += sin(t * spd * 3.0 + ph - w * 4.4) * w * .20;
-    l.z += sin(t * 5.2 + ph + abs(i.p.x) * 8.) * ss(.20, .34, abs(i.p.x)) * .02;
-    bob = sin(t * 1.4 + ph) * .03;
+    // axolotl: graceful salamander S-wave, crest ripple, strictly gill-only flutter & natural limb paddle
+    let w = aux;
+    let basePh = t * 3.0 * spd + ph;
+    let phA = basePh - w * 4.3;
+    let ampA = .19 + .09 * effort;
+    l.x += sin(phA) * w * ampA - sin(basePh) * (1. - w) * .016;
+    let crestW = ss(.04, .01, abs(i.p.x)) * max(ss(.08, .15, i.p.y), ss(-.06, -.12, i.p.y));
+    l.x += sin(t * 4.0 + seed * 6. - i.p.z * 5.0) * crestW * .02;
+    let gillA = ss(.17, .28, abs(i.p.x)) * ss(.24, .40, i.p.z) * ss(.68, .54, i.p.z) * ss(-.04, .03, i.p.y);
+    l.z += sin(t * 4.4 + seed * 10. + abs(i.p.x) * 8.) * gillA * .024;
+    l.y += cos(t * 3.6 + seed * 10. + abs(i.p.x) * 6.) * gillA * .012;
+    let legA = ss(.14, .26, abs(i.p.x)) * ss(-.02, -.06, i.p.y) * ss(.38, .22, i.p.z) * ss(-.58, -.42, i.p.z);
+    let legSide = sign(i.p.x);
+    l.z += (-effort * .05 + sin(t * 2.4 + seed * 6. + legSide * 1.6 + step(0., i.p.z) * 3.14159) * .02 * (1. - effort * .55)) * legA;
+    l.y += cos(t * 2.4 + seed * 6. + legSide * 1.6) * .012 * legA;
+    let slA = -cos(phA) * w * (ampA * 1.8);
+    nn = normalize(vec3f(nn.x - slA * nn.z, nn.y, nn.z + slA * nn.x));
+    bob = sin(t * 1.2 + seed) * .025;
   } else if (kind < 5.5) {
     // marker geometry (quest rings and motes): no swimming, just a slow pulse
     bob = 0.;
@@ -1056,94 +1201,252 @@ struct VO {
   let ny2 = ny1 * cp + nn.z * sp; let nz2 = nn.z * cp - ny1 * sp;
   let n = normalize(vec3f(cy * nx1 + sy * nz2, ny2, -sy * nx1 + cy * nz2));
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = n; o.op = i.p;
-  o.kind = kind; o.tint = i.c.rgb; o.glow = i.c.w; o.sd = ph;
+  o.kind = kind; o.tint = i.c.rgb; o.glow = i.c.w; o.sd = seed; o.topF = i.n.y;
   return o;
 }
 @fragment fn fs(i: VO) -> @location(0) vec4f {
-  let n = normalize(i.n);
   let V = normalize(g.cam.xyz - i.wp);
   let L = g.sun.xyz;
   let dist = length(i.wp - g.cam.xyz);
   var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
   let z = zone(i.wp); let vv = vol(i.wp);
   let E = sunE(i.wp.y, z) * (.55 + .45 * shadow1(i.wp));
-  let p = i.op; let ax = abs(p.x); let kind = i.kind;
-  let tx = textureSample(tD, sR, p.xz * .9 + i.sd);
+  let p = i.op; let ax = abs(p.x); let kind = i.kind; let t = g.cam.w;
+  // uniform-flow texture samples shared across all species
+  let tx = textureSample(tD, sR, p.xz * 1.2 + i.sd);
+  let tx2 = textureSample(tD, sR, p.xz * 5.2 - i.sd * 1.45);
+  let txS = textureSample(tD, sR, p.zy * 2.3 + i.sd * 1.15);
+  var n = normalize(i.n);
   var alb = vec3f(.35, .55, .55);
-  var gloss = .5;
-  var isManta = false;
+  var mTop = 0.;
+  var mEye = 0.;
+  var mThin = 0.;
+  var mWhite = 0.;
+  var axGill = 0.;
+  var axGillTip = 0.;
+  var axCrest = 0.;
+  var axSpots = 0.;
+  var axSparkle = 0.;
   var outC = vec3f(0.);
   if (kind > 3.5 && kind < 5.5) {
     // quest rings and motes: pure emissive, soft rim, gentle pulse
     let rim = pow(1. - sat(abs(dot(n, V))), 1.4);
-    let pulse = .78 + .22 * sin(g.cam.w * 3.1 + i.sd * 6.28);
+    let pulse = .78 + .22 * sin(t * 3.1 + i.sd * 6.28);
     outC = i.tint * (1.15 + .85 * rim) * pulse * (1. + .7 * i.glow);
     if (kind > 4.5) { outC *= 1.35; outC += i.tint * .22; }
   } else {
   if (kind < .5 || kind > 5.5) {
-    // manta ray (world-accurate dark dorsal + shoulder chevrons + gill-slit belly) & VR manta hands
-    isManta = true;
-    let top = ss(-.2, .25, select(n.y, clamp(i.op.y * 40., -1., 1.), kind > 5.5));
-    let gill = ss(.25, .0, abs(ax - .13) * 8.) * ss(.04, .12, p.z) * ss(.34, .26, p.z) * ss(.2, .8, sin(p.z * 110.));
-    var belly = vec3f(.13, .17, .21) * (.6 + .6 * tx.b) * (1. - .7 * select(0., gill, kind < .5));
-    belly = mix(belly, vec3f(.05, .08, .11), sat(ss(.45, .9, ax + tx.a * .35) + ss(-.1, -.4, p.z + tx.b * .2) * .7));
-    var back = vec3f(.04, .065, .10) + vec3f(.10, .16, .2) * ss(.5, .75, tx.a);
-    let chev = select(0., ss(.25, .0, abs(ax - .26) * 3.5 + abs(p.z - .12) * 5.) * .8, kind < .5);
-    back = mix(back, vec3f(.36, .46, .52), chev);
+    // realistic Mobula birostris manta ray & VR manta hands
+    n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .11 + (vec3f(tx2.r, 0., tx2.g) - vec3f(.5, 0., .5)) * .07));
+    let top = ss(-.18, .22, select(i.topF, clamp(i.op.y * 40., -1., 1.), kind > 5.5));
+    mTop = top;
+    let isBody = select(0., 1., kind < .5);
+    let tailMask = ss(-.42, -.54, p.z) * ss(.06, .02, ax) * isBody;
+    let dorsFin = ss(-.30, -.38, p.z) * ss(.025, .045, p.y) * ss(.04, .01, ax) * isBody;
+    let cephMask = ss(.45, .52, p.z) * ss(.19, .14, ax) * isBody;
+    let chInner = ss(.052, .102, ax);
+    let chFront = ss(.40, .29, p.z + ax * .56);
+    let chRear = ss(-.06, .08, p.z + ax * .42 + (tx.a - .5) * .06);
+    let chOuter = ss(.56, .27, ax + (tx.b - .5) * .08);
+    let chev = chInner * chFront * chRear * chOuter * (1. - tailMask) * (1. - dorsFin) * isBody;
+    let dust = ss(.58, .82, tx.a * .7 + tx2.b * .3) * ss(.18, .48, ax) * ss(.82, .52, ax) * ss(-.28, .08, p.z) * .22 * isBody;
+    var back = vec3f(.024, .036, .054) * (.86 + .24 * tx.b + .10 * tx2.a);
+    back = mix(back, vec3f(.058, .084, .112), dust);
+    back = mix(back, vec3f(.58, .66, .71) * (.88 + .20 * tx.b), chev * .88);
+    back = mix(back, vec3f(.016, .024, .036), sat(tailMask + dorsFin));
+    let gz = p.z - (ax - .13) * .18;
+    let gill = ss(.068, .092, ax) * ss(.215, .178, ax) * ss(.02, .058, gz) * ss(.34, .29, gz) * ss(.34, .84, sin(gz * 98.)) * isBody;
+    let edgeDark = sat(ss(.52, .90, ax + (tx.a - .5) * .16) * .88 + ss(-.12, -.38, p.z - ax * .18 + (tx.b - .5) * .12) * .82) * isBody;
+    let bellySpot = ss(.69, .80, tx.a * .64 + tx2.b * .54) * ss(.02, .08, ax) * ss(.34, .18, ax) * ss(-.36, -.22, p.z) * ss(.06, -.06, p.z) * isBody;
+    var belly = vec3f(.75, .80, .83) * (.91 + .14 * tx.b + .05 * tx2.a);
+    belly = mix(belly, vec3f(.08, .11, .14), gill * .86);
+    belly = mix(belly, vec3f(.12, .16, .20), bellySpot * .62);
+    belly = mix(belly, vec3f(.055, .082, .112), edgeDark * .84);
+    belly = mix(belly, vec3f(.022, .032, .045), tailMask);
     alb = mix(belly, back, top);
-    gloss = .8;
+    let cephIn = ss(.145, .085, ax) * cephMask;
+    alb = mix(alb, mix(vec3f(.032, .048, .068), vec3f(.62, .69, .73), cephIn * .82), cephMask * .85);
+    let mouth = ss(.115, .072, ax) * ss(.38, .44, p.z) * ss(.052, .016, abs(p.y)) * (1. - cephMask) * isBody;
+    alb = mix(alb, vec3f(.014, .022, .030), mouth * .92);
+    let eye = ss(.028, .013, length(vec3f(ax - .156, p.y - .017, p.z - .456))) * isBody;
+    let spiracle = ss(.022, .009, length(vec2f(ax - .132, p.z - .365))) * top * isBody;
+    alb = mix(alb, vec3f(.015, .022, .032), spiracle * .75);
+    alb = mix(alb, vec3f(.005, .008, .012), eye);
+    mEye = eye;
+    mThin = sat(ss(.40, .92, ax) + ss(-.14, -.38, p.z) * .55) * (1. - tailMask) * isBody;
   } else if (kind < 1.5) {
-    // hammerhead: slate back, pale belly, dark eyes at the foil tips
-    let top = ss(-.07, .07, p.y);
-    alb = mix(vec3f(.52, .58, .60), vec3f(.12, .17, .20) * (.9 + .2 * ss(.3, .8, sin(p.z * 40.) * .5 + .5)), top);
-    let eye = ss(.055, .025, length(vec2f(ax - .44, p.z - .94)));
-    alb = mix(alb, vec3f(.008, .012, .016), eye);
-    let gill = ss(.015, .0, abs(p.y)) * ss(.40, .46, p.z) * ss(.74, .68, p.z) * ss(.3, .8, sin(p.z * 90.));
-    alb *= 1. - .35 * gill;
-    gloss = .9;
+    // AAA Great Hammerhead (Sphyrna mokarran — adults, alphas & hero baby Chuchudu, calibrated against whitewash)
+    n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .09 + (vec3f(tx2.r, 0., tx2.g) - vec3f(.5, 0., .5)) * .06));
+    let ySplit = -.024 + .026 * sin(p.z * 5.0 + i.sd * 4.0) + (tx.a - .5) * .042;
+    let hammerMask = ss(.76, .88, p.z) * ss(.14, .24, ax);
+    let top = mix(ss(ySplit - .042, ySplit + .048, p.y), ss(-.08, .24, i.topF), hammerMask * .85);
+    mTop = top;
+    var dorsal = mix(vec3f(.085, .125, .155), vec3f(.155, .172, .158), tx.a * .55 + txS.b * .25);
+    dorsal *= .84 + .26 * tx.b + .08 * tx2.a;
+    let latLine = ss(.028, .004, abs(p.y - (ySplit + .024))) * ss(.48, .28, p.z) * ss(-.88, -.60, p.z) * (1. - hammerMask);
+    dorsal = mix(dorsal, vec3f(.26, .31, .34), latLine * .36);
+    let belly = vec3f(.44, .50, .54) * (.90 + .14 * tx.b + .05 * tx2.a);
+    alb = mix(belly, dorsal, top);
+    let finTip = sat(ss(.34, .56, p.y) + ss(.42, .64, ax) * ss(.44, .18, p.z) + ss(-1.14, -1.36, p.z));
+    alb = mix(alb, vec3f(.035, .052, .068), finTip * .64);
+    let scar = ss(.78, .90, txS.b) * ss(.62, .80, tx.a) * top * (1. - hammerMask) * .12;
+    alb += vec3f(.10, .12, .14) * scar;
+    let gill = ss(.056, .005, abs(p.y + .005)) * ss(.44, .49, p.z) * ss(.72, .67, p.z) * ss(.08, .13, ax) * ss(.32, .84, sin(p.z * 112.));
+    alb *= 1. - .74 * gill;
+    let mz = .835 - ax * ax * 13.5;
+    let mouth = ss(.026, .007, abs(p.z - mz)) * ss(-.012, -.048, p.y) * ss(.092, .062, ax);
+    let narial = ss(.042, .012, abs(ax - .305)) * ss(.018, .004, abs(p.y + .004)) * ss(.92, .99, p.z);
+    alb = mix(alb, vec3f(.025, .032, .042), sat(mouth * .90 + narial * .68));
+    let eyeD = length(vec3f(ax - .468, p.y + .006, p.z - .878));
+    let eyeRim = ss(.033, .022, eyeD);
+    let eyeIris = ss(.024, .016, eyeD);
+    let eyePupil = ss(.0135, .007, length(vec3f(ax - .481, p.y + .006, p.z - .880)));
+    alb = mix(alb, vec3f(.04, .06, .07), eyeRim * .72);
+    alb = mix(alb, vec3f(.56, .43, .16) * (.9 + .2 * tx2.b), eyeIris);
+    alb = mix(alb, vec3f(.004, .006, .010), eyePupil);
+    mEye = eyeIris;
+    mThin = finTip;
   } else if (kind < 2.5) {
-    // orca: black above, white chin, flank and eye patch, grey saddle behind the fin
-    let bellyW = mix(.13, .085, ss(.55, .25, p.z) * ss(-.10, .18, p.z));
-    let belly = ss(.02, -.06, p.y + .035 * ss(.4, 1.05, p.z)) * ss(bellyW + .05, bellyW - .02, ax) * ss(-.82, -.55, p.z) * ss(1.08, .92, p.z);
-    let fz = (p.z + .42) * 1.35; let fy = (p.y + .01 - .14 * ss(-.20, -.68, p.z)) * 2.4;
-    let flank = ss(.36, .24, length(vec2f(fz, fy))) * ss(.06, .13, ax) * ss(-.08, .02, p.y + .09);
-    let ez = (p.z - .72) * 1.1; let ey = (p.y - .045 - (p.z - .72) * .12) * 3.1;
-    let eyePatch = ss(.20, .13, length(vec2f(ez, ey))) * ss(.11, .17, ax);
-    let sz2 = (p.z + .34) * 1.45; let sy2 = (ax - .02) * 2.1;
-    let saddle = ss(.34, .14, length(vec2f(sz2, sy2))) * ss(.02, .12, p.y) * (1. - ss(.16, .24, p.y) * ss(.14, -.02, p.z));
-    alb = vec3f(.014, .020, .030) * (.9 + .2 * ss(.2, .8, sin(p.z * 20.) * .5 + .5));
-    alb = mix(alb, vec3f(.24, .29, .33), saddle * .55);
-    alb = mix(alb, vec3f(.86, .89, .91), sat(belly + flank + eyePatch));
-    let eye = ss(.028, .012, length(vec2f(p.z - .87, p.y - .015))) * ss(.12, .18, ax);
-    alb = mix(alb, vec3f(.005, .007, .01), eye);
-    gloss = 1.4;
+    // AAA Orca whale: mirror-taut obsidian black, crisp white markings, grey saddle, white fluke undersides
+    n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .07 + (vec3f(tx2.r, 0., tx2.g) - vec3f(.5, 0., .5)) * .03));
+    let isPec = ss(.17, .24, ax) * ss(.58, .38, p.z) * ss(-.08, .06, p.z) * ss(.02, -.08, p.y);
+    let isDorsal = ss(.16, .24, p.y) * ss(.16, -.02, p.z) * ss(-.40, -.20, p.z);
+    let bellyW = mix(.145, .088, ss(.56, .24, p.z) * ss(-.10, .18, p.z));
+    let belly = ss(.02, -.058, p.y + .036 * ss(.40, 1.06, p.z)) * ss(bellyW + .035, bellyW - .015, ax) * ss(-.82, -.55, p.z) * ss(1.10, .94, p.z);
+    let fz = (p.z + .42) * 1.35; let fy = (p.y + .01 - .145 * ss(-.20, -.68, p.z)) * 2.35;
+    let flank = ss(.36, .25, length(vec2f(fz, fy))) * ss(.06, .13, ax) * ss(-.08, .02, p.y + .09);
+    let ez = (p.z - .71) * 1.12; let ey = (p.y - .046 - (p.z - .71) * .12) * 3.15;
+    let eyePatch = ss(.205, .145, length(vec2f(ez, ey))) * ss(.11, .17, ax);
+    let sz2 = (p.z + .34) * 1.42; let sy2 = (ax - .02) * 2.05;
+    let saddle = ss(.35, .15, length(vec2f(sz2, sy2)) + (tx.a - .5) * .12) * ss(.02, .12, p.y) * (1. - isDorsal);
+    let flukeWhite = ss(-.94, -1.03, p.z) * ss(-.08, -.42, i.topF) * ss(.50, .36, ax) * ss(-1.34, -1.16, p.z) * ss(-.97, -1.06, p.z);
+    let scar = ss(.75, .88, txS.b) * ss(.60, .78, tx.a) * ss(-.04, .12, p.y) * .24;
+    let jaw = ss(.014, .004, abs(p.y + .055 - (p.z - .88) * .12)) * ss(.72, .86, p.z) * ss(1.13, 1.02, p.z) * ss(.05, .13, ax);
+    let blowhole = ss(.030, .010, length(vec2f(ax * 1.1, (p.z - .742) * 1.4))) * ss(.18, .25, p.y);
+    alb = vec3f(.015, .021, .031) * (.88 + .20 * tx.b + .08 * tx2.a);
+    alb = mix(alb, vec3f(.27, .32, .36) * (.9 + .18 * tx.a), saddle * .64);
+    let whiteMask = sat((belly + flank + eyePatch + flukeWhite) * (1. - isPec) * (1. - isDorsal));
+    alb = mix(alb, vec3f(.87, .90, .92) * (.93 + .10 * tx.b), whiteMask);
+    alb += vec3f(.19, .22, .25) * scar * (1. - whiteMask);
+    alb *= 1. - .65 * jaw - .72 * blowhole;
+    let eye = ss(.024, .012, length(vec3f(ax - .174, p.y - .010, p.z - .872)));
+    alb = mix(alb, vec3f(.004, .006, .010), eye);
+    mWhite = whiteMask;
+    mEye = eye;
   } else {
-    // axolotl spirit: cream-rose body, coral gills and a soft bioluminescent crest
-    let gill = ss(.17, .26, ax) * ss(.24, .40, p.z) * ss(.66, .52, p.z) * ss(-.06, .02, p.y);
-    let crest = ss(.04, .012, ax) * max(ss(.075, .14, p.y) * ss(.44, .32, p.z), ss(-.055, -.11, p.y) * ss(-.30, -.42, p.z));
-    alb = mix(vec3f(.96, .80, .84), vec3f(.98, .60, .72), ss(-.06, .12, p.y));
-    alb = mix(alb, vec3f(1., .36, .55), gill);
-    let eye = ss(.042, .022, length(vec2f(ax - .172, p.z - .852))) * ss(.035, .062, p.y);
-    alb = mix(alb, vec3f(.01, .012, .02), eye);
-    gloss = 1.1;
+    // AAA Axolotl Spirit: rich leucistic rose-pink porcelain skin + adorable emoji face (◕ ◡ ◕), calibrated against whitewash
+    n = normalize(i.n + ((vec3f(tx.r, 0., tx.g) - vec3f(.5, 0., .5)) * .06 + (vec3f(tx2.r, 0., tx2.g) - vec3f(.5, 0., .5)) * .03));
+    let gill = ss(.16, .25, ax) * ss(.20, .38, p.z) * ss(.68, .52, p.z) * ss(-.06, .02, p.y);
+    let gillTip = ss(.27, .48, ax) * gill;
+    let crest = ss(.04, .012, ax) * max(ss(.075, .14, p.y) * ss(.46, .32, p.z), ss(-.055, -.11, p.y) * ss(-.28, -.42, p.z));
+    let belly = ss(.02, -.10, p.y);
+    alb = mix(vec3f(.72, .46, .54), vec3f(.64, .30, .43), ss(-.06, .13, p.y) * (.72 + .22 * tx.b + .08 * tx2.a));
+    alb = mix(alb, vec3f(.80, .63, .66), belly * .45);
+    alb = mix(alb, vec3f(.78, .28, .44), ss(.54, .82, tx.a * .65 + txS.b * .35) * ss(-.02, .10, p.y) * (1. - gill) * .28);
+    let spNoise = fract(sin(dot(floor(p.xz * 28. + i.sd * 10.), vec2f(12.9898, 78.233))) * 43758.5453);
+    let spots = step(.865, spNoise) * ss(-.01, .08, p.y) * (1. - gill) * ss(.88, .70, p.z);
+    alb = mix(alb, vec3f(.86, .58, .30), spots * .56);
+    alb = mix(alb, mix(vec3f(.74, .07, .22), vec3f(.90, .30, .34), gillTip) * (.90 + .18 * tx2.b), gill);
+    let finVein = .5 + .5 * sin(p.z * 42. + abs(p.y) * 18. + tx.a * 3.);
+    alb = mix(alb, mix(vec3f(.76, .42, .56), vec3f(.84, .58, .66), ss(.11, .22, abs(p.y)) * .62 + finVein * .18), crest * .76);
+    // cute expressive emoji face: upturned :3 / ◡ smile, rosy kawaii cheek blushes, tiny nostrils & sparkling bead eyes
+    let faceZone = ss(.835, .895, p.z);
+    let uSm = clamp(ax / .135, 0., 1.);
+    let smY = -.025 - .007 * sin(uSm * 3.14159) + .022 * uSm * uSm;
+    let smileLine = ss(.0115, .0038, abs(p.y - smY)) * ss(.142, .118, ax) * faceZone;
+    let smileDimple = ss(.017, .005, length(vec2f(ax - .128, p.y + .004))) * faceZone;
+    let lipTint = ss(.028, .006, abs(p.y - (smY - .010))) * ss(.135, .08, ax) * faceZone;
+    let blushD = length(vec3f((ax - .168) * 1.15, (p.y - .004) * 1.95, (p.z - .872) * 1.35));
+    let cheekBlush = ss(.080, .012, blushD);
+    let nostril = ss(.0105, .004, length(vec3f(ax - .036, p.y - .004, p.z - .992)));
+    alb = mix(alb, vec3f(.86, .28, .44), lipTint * .30);
+    alb = mix(alb, vec3f(.90, .18, .36), cheekBlush * .68);
+    alb = mix(alb, vec3f(.42, .10, .18), nostril * .72);
+    alb = mix(alb, vec3f(.14, .02, .06), sat(smileLine * .96 + smileDimple * .56));
+    let eyeD = length(vec3f(ax - .162, p.y - .056, p.z - .875));
+    let eyeRim = ss(.052, .036, eyeD) * ss(.048, .078, p.y);
+    let eye = ss(.041, .031, eyeD);
+    let irisSheen = ss(.028, .011, length(vec3f(ax - .166, p.y - .038, p.z - .895))) * eye;
+    let eyeHl1 = ss(.0155, .007, length(vec3f(ax - .150, p.y - .070, p.z - .900))) * eye;
+    let eyeHl2 = ss(.0082, .003, length(vec3f(ax - .176, p.y - .044, p.z - .898))) * eye;
+    let sparkle = sat(eyeHl1 + eyeHl2);
+    alb = mix(alb, vec3f(.62, .28, .42), eyeRim * .36);
+    alb = mix(alb, vec3f(.008, .010, .018), eye);
+    alb = mix(alb, vec3f(.12, .14, .34), irisSheen * .68);
+    alb = mix(alb, vec3f(.95, .96, 1.), sparkle);
+    axGill = gill; axGillTip = gillTip; axCrest = crest; axSpots = spots; axSparkle = sparkle; mEye = eye;
   }
-  let ndl = sat(dot(n, L)); let ndv = sat(dot(n, V));
-  let fillN = vec3f(n.x, abs(n.y) * .55 + .25, n.z);
-  var c = alb * (E * ndl * (.3 + ca) + amb(i.wp, fillN, vv.g, z) * 1.15 + side(i.wp, n, 1., z) * .8);
-  // the story's own lights: cyan spirit in the abyss, gold in the dream
-  c += pLight(i.wp, n) * (alb * 1.15 + .03);
+  let ndlRaw = dot(n, L);
+  let ndl = sat(ndlRaw); let ndv = sat(dot(n, V));
+  let fillN = vec3f(n.x, abs(n.y) * .52 + .22, n.z);
+  let sky = amb(i.wp, vec3f(0., 1., 0.), vv.g, z);
+  let isSharkOrAxo = (kind > .5 && kind < 1.5) || (kind > 2.5 && kind < 3.5);
+  let ambGain = select(1.15, .80, isSharkOrAxo);
+  let sideGain = select(.78, .44, isSharkOrAxo);
+  let caGain = select(1.10, .80, isSharkOrAxo);
+  var c = alb * (E * ndl * (.26 + ca * caGain) + amb(i.wp, fillN, vv.g, z) * ambGain + side(i.wp, n, 1., z) * sideGain);
+  // story point lights: attenuate self-light on Axolotl & sharks so close lights never clip them to white
+  let plGain = select(1.05, .36, isSharkOrAxo);
+  c += pLight(i.wp, n) * (alb * plGain + .018);
   let H = normalize(V + L);
   let ndh = sat(dot(n, H));
-  c += E * (pow(ndh, 46.) * (.25 + gloss) + pow(ndh, 12.) * .06) * (.4 + ca);
   let rim = pow(1. - ndv, 2.8);
-  c += (amb(i.wp, reflect(-V, n), vv.g, z) * .65 + wcol(z) * .10) * rim * (.25 + .35 * gloss);
-  if (isManta) {
-    let ir = .5 + .5 * cos(TAU * (vec3f(0., .33, .67) + ndv * 1.1 + i.sd * .2 + .55));
-    c += ir * vec3f(.32, .15, .58) * (.08 + .16 * rim) * (.4 + E.g * .2);
+  let under = ss(.12, -.55, n.y);
+  if (kind < .5 || kind > 5.5) {
+    // Manta AAA wet skin + wing-edge backlighting
+    c += alb * sky * (.34 + ca * .46) * (1. - mTop) * .45;
+    let backLit = pow(sat(dot(-L, V) * .5 + .5), 2.5) * ss(.25, -.4, ndlRaw);
+    c += vec3f(.12, .38, .44) * E * mThin * (.12 + .35 * backLit);
+    let wetSpec = pow(ndh, 88.) * .95 + pow(ndh, 16.) * .16;
+    c += E * (wetSpec * (1. - (1. - mTop) * .35) + pow(ndh, 140.) * 2.2 * mEye) * (.35 + ca * .85);
+    c += sky * pow(1. - ndv, 3.2) * (.40 + .16 * mTop);
+  } else if (kind < 1.5) {
+    // Hammerhead & Chuchudu AAA calibrated wet denticle specular + subtle belly bounce + fin backlighting
+    c += alb * sky * (.24 + ca * .32) * under * .24;
+    let backLit = pow(sat(dot(-L, V) * .5 + .5), 2.4) * ss(.25, -.4, ndlRaw);
+    c += vec3f(.09, .24, .28) * E * mThin * (.05 + .18 * backLit);
+    let wetSpec = (pow(ndh, 76.) * .42 + pow(ndh, 16.) * .07) * (1. - (1. - mTop) * .35);
+    c += E * (wetSpec + pow(ndh, 150.) * 1.4 * mEye) * (.32 + ca * .62);
+    c += sky * pow(1. - ndv, 3.2) * (.18 + .10 * mTop);
+  } else if (kind < 2.5) {
+    // Orca AAA mirror-wet cetacean clearcoat + seafloor caustic bounce on belly & flukes
+    c += alb * sky * (.38 + ca * .50) * under * .50;
+    let specTight = pow(ndh, 110.) * 1.45;
+    let specBroad = pow(ndh, 16.) * .22;
+    c += E * ((specTight + specBroad) * (1. - mWhite * .34) + pow(ndh, 160.) * 2.5 * mEye) * (.35 + ca * .88);
+    c += sky * pow(1. - ndv, 3.1) * (.46 + .20 * (1. - mWhite));
+  } else {
+    // Axolotl AAA calibrated warm fleshy SSS + restrained gill/crest bio + crisp wet amphibious clearcoat
+    let sss = pow(sat(-ndlRaw * .5 + .5), 2.) * (1. - mEye);
+    let backLit = pow(sat(dot(-L, V) * .5 + .5), 2.2) * (1. - mEye);
+    c += vec3f(.92, .26, .42) * (sss * (E.g * .16 + .03) + backLit * E * .14 * (axCrest + axGill * .85)) * (.35 + axCrest * .55 + axGill * .45);
+    let pulse = .72 + .28 * sin(t * 2.4 - p.z * 2.8 + i.sd * 6.28);
+    let gillPulse = .76 + .24 * sin(t * 3.8 + ax * 9.0 + i.sd * 12.);
+    c += mix(vec3f(.86, .14, .34), vec3f(.96, .42, .32), axGillTip) * axGill * (.24 + .32 * axGillTip) * gillPulse;
+    c += mix(vec3f(.86, .28, .48), vec3f(.32, .78, .76), ss(.35, -1.25, p.z)) * axCrest * .22 * pulse;
+    c += vec3f(.92, .64, .32) * axSpots * (.18 + .22 * pulse);
+    let slime = 1. - axGill * .78;
+    let R = reflect(-V, n);
+    let fres = .03 + .97 * pow(1. - ndv, 3.6);
+    let envR = amb(i.wp, R, vv.g, z) * .65 + side(i.wp, R, 1., z) * .25;
+    let opal = mix(vec3f(.88, .46, .64), vec3f(.38, .82, .80), rim);
+    c += vec3f(.85, .90, 1.) * axSparkle * .45;
+    c += envR * fres * (.26 + .14 * ca) * slime;
+    c += opal * rim * (.16 + .08 * pulse) * (1. - mEye * .85);
+    c += E * ((pow(ndh, 125.) * .88 + pow(ndh, 24.) * .08) * slime + pow(ndh, 110.) * 1.15 * mEye) * (.32 + ca * .58);
   }
-  if (kind > 2.5 && kind < 3.5) { c += vec3f(.22, .85, .82) * (.06 + .12 * rim); }
-  c *= i.tint;
-  if (i.glow > .001) { c += i.tint * i.glow * (.22 + .55 * rim) * select(.35, 1.0, kind > 2.5); }
+  // preserve crisp realistic shading under story tints/glows without blowing out to white
+  if (kind > 2.5 && kind < 3.5) {
+    c *= mix(vec3f(1.), min(i.tint, vec3f(1.12)), .16);
+    c += min(i.tint, vec3f(1.0)) * (.02 + .11 * rim);
+    if (i.glow > .001) { c += min(i.tint, vec3f(1.0)) * min(i.glow, .65) * (.04 + .26 * rim); }
+  } else if (kind > .5 && kind < 1.5) {
+    c *= min(i.tint, vec3f(1.12));
+    if (i.glow > .001) { c += min(i.tint, vec3f(1.0)) * min(i.glow, .5) * (.06 + .28 * rim) * .26; }
+  } else {
+    c *= i.tint;
+    if (i.glow > .001) { c += i.tint * i.glow * (.22 + .55 * rim) * .35; }
+  }
   outC = c;
   }
   if (LOW) { return fin(fogFast(outC, i.wp, z, vv.g)); }
@@ -1156,11 +1459,12 @@ struct VO {
   let dist = length(i.wp - g.cam.xyz);
   var ca = vec3f(caus2(i.wp, dist)); if (!LOW) { ca = caus(i.wp, dist); }
   let p = i.op; let ax = abs(p.x);
-  let tx = textureSample(tD, sR, p.xz * .9 + i.sd + vec2f(0., g.cam.w * .06));
+  let tx = textureSample(tD, sR, p.xz * 1.15 + i.sd + vec2f(0., g.cam.w * .05));
   let ndv = sat(abs(dot(n, V)));
   let rim = pow(1. - ndv, 1.75);
-  let chev = ss(.26, .0, abs(ax - .26) * 3.5 + abs(p.z - .12) * 5.) * .8;
-  let gill = ss(.25, .0, abs(ax - .13) * 8.) * ss(.04, .12, p.z) * ss(.34, .26, p.z) * ss(.2, .8, sin(p.z * 110.));
+  let chev = ss(.052, .102, ax) * ss(.40, .29, p.z + ax * .56) * ss(-.06, .08, p.z + ax * .42) * ss(.56, .27, ax) * .85;
+  let gz = p.z - (ax - .13) * .18;
+  let gill = ss(.068, .092, ax) * ss(.215, .178, ax) * ss(.02, .058, gz) * ss(.34, .29, gz) * ss(.34, .84, sin(gz * 98.));
   let ir = .5 + .5 * cos(TAU * (vec3f(.08, .38, .72) + ndv * .9 + g.cam.w * .14 + tx.a * .6));
   var c = mix(vec3f(.36, .82, .98), vec3f(.86, .96, 1.0), rim * .75 + chev * .6);
   c += ir * vec3f(.42, .68, 1.0) * (.32 + .45 * rim);

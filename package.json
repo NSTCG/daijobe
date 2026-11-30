@@ -1,0 +1,20 @@
+{
+  "name": "abyssal-garden",
+  "private": true,
+  "description": "A procedural underwater world rendered with WebGPU, bundled into one HTML file",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node source/build.mjs",
+    "build:readable": "node source/build.mjs --readable",
+    "build:dev": "node source/build.mjs --dev",
+    "lint": "node --check server.js && node --check source/build.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

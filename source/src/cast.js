@@ -88,13 +88,13 @@ CAST = {
   get data() { return actorData.map((a, k) => Array.from(a.slice(0, actorN[k] * 16))); },
   // kind: 0 manta, 1 hammerhead, 2 orca, 3 axolotl, 4 ring, 5 mote, 6/7 solid hands, 8 ghost manta, 9/10 ghost hands.
   // phase is in turns; speed multiplies the swim frequency; glow adds self-light; pitch/bank tilt the body.
-  add(kind, x, y, z, yaw, sc, phase, speed, r, g, b, glow, pitch = 0, bank = 0, meta = 0) {
+  add(kind, x, y, z, yaw, sc, phase, speed, r, g, b, glow, pitch = 0, bank = 0, meta = 0, seed = 0) {
     const n = actorN[kind]; if (n >= ACTOR_CAP[kind]) return;
     const o = n * 16, d = actorData[kind];
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = yaw;
     d[o + 4] = sc; d[o + 5] = phase; d[o + 6] = speed; d[o + 7] = kind;
     d[o + 8] = r; d[o + 9] = g; d[o + 10] = b; d[o + 11] = glow;
-    d[o + 12] = pitch; d[o + 13] = bank; d[o + 14] = meta; d[o + 15] = 0;
+    d[o + 12] = pitch; d[o + 13] = bank; d[o + 14] = meta; d[o + 15] = seed;
     actorN[kind] = n + 1;
   },
   flush() {

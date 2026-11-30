@@ -220,102 +220,58 @@ function paintUI(e) {
     uiState.hasTop = !!(uiState.act || uiState.obj || uiState.prompt);
     uiState.hasBot = !!uiState.text;
     if (uiState.hasTop) {
-      const px = 42, py = 8, pw = UI_W - 84, ph = 96;
+      const px = 48, py = 10, pw = UI_W - 96, ph = 94;
       c.save();
-      rrect(c, px, py, pw, ph, 22);
-      c.fillStyle = 'rgba(3, 20, 32, 0.86)'; c.fill();
-      c.lineWidth = 2.4; c.strokeStyle = 'rgba(127, 243, 255, 0.42)'; c.stroke();
-      c.font = '700 19px ui-monospace, Consolas, monospace'; c.fillStyle = '#ffe39a'; c.textBaseline = 'top'; c.textAlign = 'left';
-      c.fillText(uiState.act.toUpperCase(), px + 24, py + 14);
-      if (uiState.count) { c.textAlign = 'right'; c.fillStyle = '#7ff3ff'; c.fillText(uiState.count, px + pw - 24, py + 14); }
-      c.font = '700 25px system-ui, sans-serif'; c.fillStyle = '#f2fcff'; c.textAlign = 'left';
-      c.fillText(uiState.obj, px + 24, py + 45, pw - 48);
+      rrect(c, px, py, pw, ph, 16);
+      c.fillStyle = 'rgba(4, 15, 24, 0.84)'; c.fill();
+      c.lineWidth = 1.6; c.strokeStyle = 'rgba(182, 236, 255, 0.24)'; c.stroke();
+      c.font = '600 17px ui-monospace, Consolas, monospace'; c.fillStyle = 'rgba(176, 224, 242, 0.82)'; c.textBaseline = 'top'; c.textAlign = 'left';
+      c.fillText(uiState.act.toUpperCase(), px + 26, py + 16);
+      if (uiState.count) { c.textAlign = 'right'; c.fillStyle = '#9befff'; c.fillText(uiState.count, px + pw - 26, py + 16); }
+      c.font = '600 24px system-ui, sans-serif'; c.fillStyle = '#f2fbff'; c.textAlign = 'left';
+      c.fillText(uiState.obj, px + 26, py + 44, pw - 52);
       if (uiState.frac > 0.001) {
-        rrect(c, px + 24, py + ph - 12, pw - 48, 5, 2.5); c.fillStyle = 'rgba(127,243,255,0.18)'; c.fill();
-        rrect(c, px + 24, py + ph - 12, max(10, (pw - 48) * min(1, uiState.frac)), 5, 2.5); c.fillStyle = '#7ff3ff'; c.fill();
+        rrect(c, px + 26, py + ph - 11, pw - 52, 3, 1.5); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+        rrect(c, px + 26, py + ph - 11, max(8, (pw - 52) * min(1, uiState.frac)), 3, 1.5); c.fillStyle = '#8beeff'; c.fill();
       }
       if (uiState.prompt) {
-        c.font = '700 18px system-ui, sans-serif';
-        const tw = min(500, c.measureText(uiState.prompt).width + 58), bx = (UI_W - tw) * .5, by = 112;
-        rrect(c, bx, by, tw, 38, 19);
-        c.fillStyle = 'rgba(6, 38, 52, 0.92)'; c.fill();
-        c.strokeStyle = 'rgba(127, 243, 255, 0.65)'; c.lineWidth = 2; c.stroke();
-        c.fillStyle = '#c4fff9'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText(uiState.prompt, UI_W * .5, by + 19);
+        c.font = '600 18px system-ui, sans-serif';
+        const tw = min(520, c.measureText(uiState.prompt).width + 52), bx = (UI_W - tw) * .5, by = 114;
+        rrect(c, bx, by, tw, 36, 10);
+        c.fillStyle = 'rgba(5, 22, 34, 0.90)'; c.fill();
+        c.strokeStyle = 'rgba(155, 238, 255, 0.42)'; c.lineWidth = 1.5; c.stroke();
+        c.fillStyle = '#dffbff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(uiState.prompt, UI_W * .5, by + 18);
       }
       c.restore();
     }
     if (uiState.hasBot) {
       c.save();
-      if (uiState.thought) {
-        const cx = UI_W * .5, cy = 326, rx0 = 408, ry0 = 108;
-        const lobes = 14;
-        c.beginPath();
-        for (let i = 0; i < lobes; i++) {
-          const a0 = (i / lobes) * TAU, a1 = ((i + 1) / lobes) * TAU, am = (a0 + a1) * .5;
-          const x0 = cx + cos(a0) * rx0, y0 = cy + sin(a0) * ry0;
-          const x1 = cx + cos(a1) * rx0, y1 = cy + sin(a1) * ry0;
-          const mx = cx + cos(am) * (rx0 + 28), my = cy + sin(am) * (ry0 + 26);
-          if (i === 0) c.moveTo(x0, y0);
-          c.quadraticCurveTo(mx, my, x1, y1);
-        }
-        c.closePath();
-        c.fillStyle = uiState.gold ? 'rgba(255, 246, 222, 0.96)' : 'rgba(232, 246, 255, 0.95)';
-        c.fill();
-        c.lineWidth = 3.5;
-        c.strokeStyle = uiState.gold ? '#e8a838' : '#58c8f5';
-        c.stroke();
-        c.setLineDash([8, 6]);
-        c.lineWidth = 2;
-        c.strokeStyle = uiState.gold ? 'rgba(190, 120, 20, 0.35)' : 'rgba(30, 115, 175, 0.35)';
-        rrect(c, cx - rx0 + 36, cy - ry0 + 20, (rx0 - 36) * 2, (ry0 - 20) * 2, 36);
-        c.stroke();
-        c.setLineDash([]);
-        for (const [tx, ty, tr] of [[160, 456, 15], [126, 483, 10], [100, 502, 6]]) {
-          c.beginPath(); c.arc(tx, ty, tr, 0, TAU);
-          c.fillStyle = uiState.gold ? 'rgba(255, 246, 222, 0.96)' : 'rgba(232, 246, 255, 0.95)';
-          c.fill(); c.lineWidth = 2.4; c.strokeStyle = uiState.gold ? '#e8a838' : '#58c8f5'; c.stroke();
-        }
-        const tagTxt = '☁  ' + (uiState.tag || 'IMAGINARY THOUGHT');
-        c.font = '800 17px ui-monospace, Consolas, monospace';
-        const tagW = min(400, c.measureText(tagTxt).width + 36);
-        rrect(c, cx - tagW * .5, cy - ry0 + 22, tagW, 28, 14);
-        c.fillStyle = uiState.gold ? '#4f2c00' : '#0a2d4c'; c.fill();
-        c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = uiState.gold ? '#ffe49e' : '#96ebff';
-        c.fillText(tagTxt, cx, cy - ry0 + 36);
-        c.font = 'italic 700 26px system-ui, sans-serif';
-        c.fillStyle = uiState.gold ? '#331d00' : '#061a2e';
-        c.textBaseline = 'top';
-        const lines = wrapLines(c, uiState.text, (rx0 - 54) * 2, 3);
-        const y0 = cy - ry0 + 66 + (3 - lines.length) * 14;
-        lines.forEach((ln, idx) => c.fillText(ln, cx, y0 + idx * 35));
+      const isThought = uiState.thought;
+      const isDlg = !!uiState.speaker || isThought;
+      const bx = 56, by = isDlg ? 220 : 262, bw = UI_W - 112, bh = isDlg ? 228 : 186;
+      rrect(c, bx, by, bw, bh, 18);
+      c.fillStyle = uiState.gold ? 'rgba(28, 20, 8, 0.88)' : 'rgba(4, 15, 24, 0.86)'; c.fill();
+      c.lineWidth = 1.8;
+      c.strokeStyle = uiState.gold ? 'rgba(255, 222, 138, 0.45)' : isThought ? 'rgba(165, 225, 255, 0.36)' : 'rgba(182, 236, 255, 0.24)';
+      c.stroke();
+      if (isDlg) {
+        const colors = { Mother: '#ffd9b3', Father: '#b7f5e8', You: '#8ceeff', Chuchudu: '#ffc285', 'Axolotl Spirit': '#8ef7ff', 'Orca Matriarch': '#dceeff', 'Alpha Hammerhead': '#ff9d94', 'Bully Shark': '#ff9d94', 'Golden Spirit': '#ffe29a' };
+        const hdr = isThought ? (uiState.tag || uiState.speaker || 'MEMORY') : uiState.speaker;
+        const col = uiState.gold ? '#ffe39a' : (colors[uiState.speaker] || '#9de8f7');
+        c.font = '700 16px ui-monospace, Consolas, monospace';
+        c.fillStyle = col; c.textAlign = 'left'; c.textBaseline = 'top';
+        c.fillText(hdr.toUpperCase(), bx + 32, by + 24);
+        c.font = (isThought ? 'italic ' : '') + '500 28px system-ui, sans-serif';
+        c.fillStyle = uiState.gold ? '#fff2d0' : '#f4fbff';
+        const lines = wrapLines(c, uiState.text, bw - 64, 3);
+        lines.forEach((ln, idx) => c.fillText(ln, bx + 32, by + 62 + idx * 42));
       } else {
-        const isDlg = !!uiState.speaker;
-        const bx = 52, by = isDlg ? 210 : 254, bw = UI_W - 104, bh = isDlg ? 240 : 196;
-        rrect(c, bx, by, bw, bh, 24);
-        c.fillStyle = 'rgba(3, 20, 32, 0.88)'; c.fill();
-        c.lineWidth = 2.4;
-        c.strokeStyle = uiState.gold ? 'rgba(255, 224, 138, 0.6)' : isDlg ? 'rgba(130, 245, 255, 0.5)' : 'rgba(200, 244, 255, 0.32)';
-        c.stroke();
-        if (isDlg) {
-          const colors = { Mother: '#ffd9b3', Father: '#b7f5e8', You: '#7ff3ff', Chuchudu: '#ffb870', 'Axolotl Spirit': '#6bfaff', 'Orca Matriarch': '#dceeff' };
-          const col = colors[uiState.speaker] || '#9fefff';
-          c.font = '800 17px ui-monospace, Consolas, monospace';
-          rrect(c, bx + 24, by + 18, max(126, c.measureText(uiState.speaker.toUpperCase()).width + 42), 34, 17);
-          c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
-          c.fillStyle = col; c.textAlign = 'left'; c.textBaseline = 'middle';
-          c.fillText(uiState.speaker.toUpperCase(), bx + 42, by + 35);
-          c.font = '600 28px system-ui, sans-serif'; c.fillStyle = uiState.gold ? '#ffe9b2' : '#f4fcff'; c.textBaseline = 'top';
-          const lines = wrapLines(c, uiState.text, bw - 60, 3);
-          lines.forEach((ln, idx) => c.fillText(ln, bx + 30, by + 68 + idx * 40));
-        } else {
-          c.font = '600 28px system-ui, sans-serif'; c.fillStyle = uiState.gold ? '#ffe8ae' : '#effbff';
-          c.textAlign = 'center'; c.textBaseline = 'top';
-          const lines = wrapLines(c, uiState.text, bw - 64, 3);
-          const y0 = by + (bh - lines.length * 40) * .5;
-          lines.forEach((ln, idx) => c.fillText(ln, UI_W * .5, y0 + idx * 40));
-        }
+        c.font = '500 28px system-ui, sans-serif'; c.fillStyle = uiState.gold ? '#fff0c8' : '#eefaff';
+        c.textAlign = 'center'; c.textBaseline = 'top';
+        const lines = wrapLines(c, uiState.text, bw - 64, 3);
+        const y0 = by + (bh - lines.length * 42) * .5;
+        lines.forEach((ln, idx) => c.fillText(ln, UI_W * .5, y0 + idx * 42));
       }
       c.restore();
     }
@@ -334,29 +290,36 @@ function paintUI(e) {
 }
 function fillUIData(isVR, vp, pm, ipdX, hideCards) {
   if (isVR && pm) {
-    // Natural eye-comfort HUD at D=2.4 m inside the sharp central lens zone, using exact -ox / -oy WebXR sign
-    const sx = pm[0], sy = pm[5], ox = pm[8], oy = pm[9], D = 2.4;
-    const hwT = sx * (0.48 / D), hhT = sy * (0.48 / D) * (UI_SPLIT / UI_W);
-    const hwB = sx * (0.62 / D), hhB = sy * (0.62 / D) * ((UI_H - UI_SPLIT) / UI_W);
+    // Significant, legible VR spatial HUD at D=2.3 m inside the sharp central lens zone
+    const sx = pm[0], sy = pm[5], ox = pm[8], oy = pm[9], D = 2.3;
+    const hwT = sx * (0.56 / D), hhT = sy * (0.56 / D) * (UI_SPLIT / UI_W);
+    const hwB = sx * (0.72 / D), hhB = sy * (0.72 / D) * ((UI_H - UI_SPLIT) / UI_W);
     const cxN = -ox + sx * (-ipdX / D);
-    uiData[0] = cxN; uiData[1] = -oy + sy * (0.42 / D); uiData[2] = hwT; uiData[3] = hhT;
-    uiData[4] = cxN; uiData[5] = -oy + sy * (-0.40 / D); uiData[6] = hwB; uiData[7] = hhB;
+    uiData[0] = cxN; uiData[1] = -oy + sy * (0.44 / D); uiData[2] = hwT; uiData[3] = hhT;
+    uiData[4] = cxN; uiData[5] = -oy + sy * (-0.42 / D); uiData[6] = hwB; uiData[7] = hhB;
   } else {
-    const vw = vp ? vp.width : W, vh = vp ? vp.height : H;
-    const twPx = clamp(vw * 0.44, 320, 580), bwPx = clamp(vw * 0.56, 350, 720);
-    const hwT = twPx / vw, hhT = (twPx * UI_SPLIT / UI_W) / vh;
-    const hwB = bwPx / vw, hhB = (bwPx * (UI_H - UI_SPLIT) / UI_W) / vh;
-    uiData[0] = 0; uiData[1] = 1 - hhT - (mob ? 0.03 : 0.04); uiData[2] = hwT; uiData[3] = hhT;
-    uiData[4] = 0; uiData[5] = -1 + hhB + (mob ? 0.24 : 0.05); uiData[6] = hwB; uiData[7] = hhB;
+    uiData[0] = 0; uiData[1] = 2; uiData[2] = 0; uiData[3] = 0;
+    uiData[4] = 0; uiData[5] = -2; uiData[6] = 0; uiData[7] = 0;
   }
   uiData[8] = UI_SPLIT / UI_H; uiData[9] = UI_SPLIT / UI_H;
-  uiData[10] = (!hideCards && uiState.hasTop) ? 1 : 0; uiData[11] = (!hideCards && uiState.hasBot) ? 1 : 0;
+  uiData[10] = (isVR && !hideCards && uiState.hasTop) ? 1 : 0; uiData[11] = (isVR && !hideCards && uiState.hasBot) ? 1 : 0;
   uiData[12] = uiState.fadeA; uiData[13] = 1; uiData[14] = uiState.fadeRed; uiData[15] = 0;
 }
 function drawUIPass(e, outView, vp, isVR, pm, ipdX) {
   if (!ADV || !ADV.on) return;
-  const hideCards = body.classList.contains('qp') || body.classList.contains('qe');
   const hasFade = uiState.fadeA > 0.002;
+  // Flat PC/mobile uses crisp minimalist DOM HUD so center vision is unobstructed; GPU pass only draws full-screen fades
+  if (!isVR) {
+    if (!hasFade) return;
+    fillUIData(false, vp, pm, ipdX, true);
+    Q.writeBuffer(uboUI0, 0, uiData);
+    const r = e.beginRenderPass({ colorAttachments: [{ view: outView, loadOp: 'load', storeOp: 'store' }] });
+    r.setPipeline(pUI); r.setBindGroup(0, bgUI0);
+    r.draw(6);
+    r.end();
+    return;
+  }
+  const hideCards = body.classList.contains('qp') || body.classList.contains('qe');
   paintUI(e);
   if (hideCards && !hasFade) return;
   if (!hasFade && !uiState.hasTop && !uiState.hasBot) return;
@@ -972,67 +935,183 @@ function frame(now) {
   if (ADV && ADV.on) ADV.tick(dt);
   else if (STORY && STORY.on) STORY.tick(dt);
   else {
-    // touch: holding the finger away from where it went down keeps turning, like a joystick
-    if (tId >= 0) {
-      const tr = 4 / (innerWidth < innerHeight ? innerWidth : innerHeight); let jx = (tx - tx0) * tr, jy = (ty - ty0) * tr;
-      jx = jx > 1 ? 1 : jx < -1 ? -1 : jx; jy = jy > 1 ? 1 : jy < -1 ? -1 : jy;
-      lkx += jx * 1.5 * dt; lky += jy * dt;
-    }
-    // mouse look through two cascaded low-pass stages
+    // mouse & left-half mobile touch look through two cascaded low-pass stages
     const kq = 1 - exp(-dt * 30); lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
     const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
     const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
     const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
-    const sp = ks || tN > 1 ? 26 : 7, k = 1 - exp(-dt * 4.5), mf = tId >= 0 ? 0.7 : kf - kb, mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
-    const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
-    let x = F[CX] + vx * dt, y = F[CY] + vy * dt, z = F[CZ] + vz * dt;
-    const rad = sqrt(x * x + z * z); if (rad > 150) { x *= 150 / rad; z *= 150 / rad; }
-    y = y < -52 ? -52 : y > -2.8 ? -2.8 : y;
-    F[YAW] = yaw; F[PIT] = pitch; F[VX] = vx; F[VY] = vy; F[VZ] = vz; F[MX] = x - F[CX]; F[MY] = y - F[CY]; F[MZ] = z - F[CZ];
-    collide();
+    const sp = (ks || TOUCH_IN.boost) ? 24 : 7.5, k = 1 - exp(-dt * 4.5);
+    const mf = kf - kb - TOUCH_IN.jy, mr = kr - kl + TOUCH_IN.jx, mu = ku - kd;
+    const cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
+    const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k;
+    const vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k;
+    const vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
+    if (freeView === 1 && !menu) {
+      if (!freeP.init) { freeP.x = F[CX]; freeP.y = F[CY]; freeP.z = F[CZ]; freeP.face = atan2(sy, -cw); freeP.init = true; }
+      F[CX] = freeP.x; F[CY] = freeP.y; F[CZ] = freeP.z;
+      let x = freeP.x + vx * dt, y = freeP.y + vy * dt, z = freeP.z + vz * dt;
+      const rad = sqrt(x * x + z * z); if (rad > 148) { x *= 148 / rad; z *= 148 / rad; }
+      y = y < -51 ? -51 : y > -3.4 ? -3.4 : y;
+      F[YAW] = yaw; F[PIT] = pitch; F[VX] = vx; F[VY] = vy; F[VZ] = vz; F[MX] = x - F[CX]; F[MY] = y - F[CY]; F[MZ] = z - F[CZ];
+      collide();
+      freeP.x = F[CX]; freeP.y = F[CY]; freeP.z = F[CZ];
+      const spd = hypot(vx, vy, vz);
+      const tgtFace = spd > 0.7 ? atan2(vx, vz) : atan2(sy, -cw);
+      let da = tgtFace - freeP.face; while (da > PI) da -= TAU; while (da < -PI) da += TAU;
+      freeP.face += da * min(1, dt * 5.5);
+      const lat = (vx * cw + vz * sy) / 10;
+      freeP.bank += (clamp(-lat * .35, -.4, .4) - freeP.bank) * min(1, dt * 5);
+      freeP.pitch += (clamp(pitch * .55, -.45, .45) - freeP.pitch) * min(1, dt * 5);
+      freeP.effort += (clamp(spd / 14, 0, 1) - freeP.effort) * min(1, dt * 5);
+      freeP.phase = (freeP.phase + dt * 1.25 * (.72 + clamp(spd / 10, 0, 1.3)) / TAU) % 1000;
+      // Place 3rd-person follow camera behind player with rock-SDF raymarch
+      const fvx = sy * cp, fvy = sin(pitch), fvz = -cw * cp;
+      const wx = freeP.x - fvx * 7.4, wy = min(-2.8, freeP.y + 2.1 - fvy * 2.4), wz = freeP.z - fvz * 7.4;
+      let bestT = 0;
+      for (let s = 1; s <= 10; s++) {
+        const u = s / 10;
+        F[CX] = freeP.x + (wx - freeP.x) * u; F[CY] = freeP.y + 0.9 + (wy - (freeP.y + 0.9)) * u; F[CZ] = freeP.z + (wz - freeP.z) * u;
+        sd(0); if (CS[0] > -0.65) break;
+        bestT = u;
+      }
+      const camX = freeP.x + (wx - freeP.x) * max(0.22, bestT);
+      const camY = min(-2.6, freeP.y + 0.9 + (wy - (freeP.y + 0.9)) * max(0.22, bestT));
+      const camZ = freeP.z + (wz - freeP.z) * max(0.22, bestT);
+      if (!freeP.camReady) { freeP.cx = camX; freeP.cy = camY; freeP.cz = camZ; freeP.camReady = true; }
+      const ck = 1 - exp(-dt * 9);
+      freeP.cx += (camX - freeP.cx) * ck; freeP.cy += (camY - freeP.cy) * ck; freeP.cz += (camZ - freeP.cz) * ck;
+      F[CX] = freeP.cx; F[CY] = freeP.cy; F[CZ] = freeP.cz;
+      if (CAST) {
+        CAST.begin();
+        CAST.add(0, freeP.x, freeP.y, freeP.z, freeP.face, 1.05, freeP.phase, 0, 1, 1, 1, 0, freeP.pitch, freeP.bank, freeP.effort, 0.37);
+        CAST.flush();
+      }
+    } else {
+      let x = F[CX] + vx * dt, y = F[CY] + vy * dt, z = F[CZ] + vz * dt;
+      const rad = sqrt(x * x + z * z); if (rad > 150) { x *= 150 / rad; z *= 150 / rad; }
+      y = y < -52 ? -52 : y > -2.8 ? -2.8 : y;
+      F[YAW] = yaw; F[PIT] = pitch; F[VX] = vx; F[VY] = vy; F[VZ] = vz; F[MX] = x - F[CX]; F[MY] = y - F[CY]; F[MZ] = z - F[CZ];
+      collide();
+    }
   }
   render();
   if (hud) {
     hN++; if (dtr > hMax) hMax = dtr; if (dtr < hMin) hMin = dtr; if (dtr > hPer * 1.5) { hLate++; hTot++; }
     F[HUDT] += dtr / 1000;
-    if (F[HUDT] > 0.5) { info.textContent = `${(hN / F[HUDT]).toFixed(0)} fps  Â·  worst frame ${hMax.toFixed(1)} ms  Â·  late frames ${hLate} (total ${hTot})  Â·  GPU ${F[GPU].toFixed(2)} ms  Â·  ${W}x${H} (${W * 100 / DW | 0}%)`; F[HUDT] = 0; hPer = hMin; hN = 0; hMax = 0; hMin = 1e9; hLate = 0; }
+    if (F[HUDT] > 0.5) { info.textContent = `${(hN / F[HUDT]).toFixed(0)} fps  ·  worst frame ${hMax.toFixed(1)} ms  ·  late frames ${hLate} (total ${hTot})  ·  GPU ${F[GPU].toFixed(2)} ms  ·  ${W}x${H} (${W * 100 / DW | 0}%)`; F[HUDT] = 0; hPer = hMin; hN = 0; hMax = 0; hMin = 1e9; hLate = 0; }
   }
 }
 
-// ---------------------------------------------------------------- input
+// ---------------------------------------------------------------- input & mobile vanishing joystick
+const TOUCH_IN = { jx: 0, jy: 0, boost: 0, active: false };
+window.TOUCH_IN = TOUCH_IN;
+let freeView = 0; // 0 = 1st Person, 1 = 3rd Person in Free Swim
+const freeP = { x: 0, y: -20, z: 0, cx: 0, cy: -18, cz: 0, face: 0, pitch: 0, bank: 0, phase: 0, effort: 0, init: false, camReady: false };
+const bFreeView = $('freeViewBtn'), bFreeMute = $('freeMuteBtn');
+const syncFreeHud = () => {
+  if (bFreeView) bFreeView.textContent = freeView ? '3rd Person' : '1st Person';
+  if (bFreeMute) bFreeMute.textContent = muted ? 'Muted' : 'Sound';
+};
+const toggleFreeView = () => {
+  freeView = freeView ? 0 : 1;
+  if (freeView === 1) {
+    freeP.x = F[CX]; freeP.y = F[CY]; freeP.z = F[CZ];
+    freeP.face = atan2(sin(F[YAW]), -cos(F[YAW]));
+    freeP.init = true; freeP.camReady = false;
+  } else {
+    if (freeP.init) { F[CX] = freeP.x; F[CY] = freeP.y; F[CZ] = freeP.z; }
+    freeP.init = false; freeP.camReady = false;
+    if (CAST && (!ADV || !ADV.on) && (!STORY || !STORY.on)) { CAST.begin(); CAST.flush(); }
+  }
+  syncFreeHud();
+};
+if (bFreeView) bFreeView.onclick = (e) => { e.stopPropagation(); toggleFreeView(); };
+if (bFreeMute) bFreeMute.onclick = (e) => { e.stopPropagation(); sound(); mute(); syncFreeHud(); };
+
 const key = (e, v) => {
   switch (e.code) {
     case 'KeyW': kf = v; break; case 'KeyS': kb = v; break; case 'KeyA': kl = v; break; case 'KeyD': kr = v; break;
     case 'KeyE': ku = v; break; case 'KeyQ': kd = v; break; case 'ShiftLeft': case 'ShiftRight': ks = v; break;
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; hTot = 0; hPer = 1e9; info.textContent = ''; }
-      else if (e.code === 'KeyM') mute();
+      else if (e.code === 'KeyM') { mute(); syncFreeHud(); }
+      else if (e.code === 'KeyV') toggleFreeView();
       else if (e.code === 'Escape') ui(true);
-      else if (e.code >= 'Digit1' && e.code <= 'Digit6') lookAt(...POSES[e.code.charCodeAt(5) - 49]);
+      else if (e.code >= 'Digit1' && e.code <= 'Digit6') { freeP.init = false; freeP.camReady = false; lookAt(...POSES[e.code.charCodeAt(5) - 49]); }
     }
   }
 };
 // behind the menu only the stats and mute keys work; the film has its own keys
 addEventListener('keydown', (e) => { if (STORY && STORY.on) return; if (ADV && ADV.on) return; if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); key(e, 1); });
 addEventListener('keyup', (e) => key(e, 0));
-const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = 0; };
+
+// Block browser pinch-zoom & Safari gestures on mobile everywhere
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+const vJoy = $('vJoy'), vJoyNub = $('vJoyNub');
+let lookId = -1, lookX = 0, lookY = 0, joyId = -1, joyX0 = 0, joyY0 = 0;
+const hideJoy = () => {
+  joyId = -1; TOUCH_IN.jx = 0; TOUCH_IN.jy = 0; TOUCH_IN.boost = 0; TOUCH_IN.active = false;
+  if (vJoy) vJoy.classList.remove('on');
+  if (vJoyNub) vJoyNub.style.transform = '';
+};
+const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; lookId = -1; tId = -1; tN = 0; hideJoy(); };
 const capture = () => { sound(); const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
-canvas.addEventListener('click', () => { if (!STORY || !STORY.on) capture(); });
+canvas.addEventListener('click', () => { if (!mob && (!STORY || !STORY.on)) capture(); });
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; } });
 addEventListener('blur', release);
-const touch = (e) => {
-  e.preventDefault(); sound(); tN = e.touches.length;
-  if (tN >= 2) { tId = -1; return; }
-  let f = null, first = false; for (let i = 0; i < tN; i++) if (e.touches[i].identifier === tId) f = e.touches[i];
-  if (!f) { tId = -1; if (tN) { f = e.touches[0]; tId = f.identifier; first = true; } }
-  if (f) {
-    // the touch axes turn with the page when it lies on its side
-    const x = rot.matches ? f.clientY : f.clientX, y = rot.matches ? -f.clientX : f.clientY, s = 1100 / min(innerWidth, innerHeight);
-    if (first) { tx0 = x; ty0 = y; } else { mdx += (x - tx) * s; mdy += (y - ty) * s; } // the view follows the finger at once
-    tx = x; ty = y;
+
+// Mobile dual-zone touch: Left half = look around, Right half = on-demand vanishing movement joystick
+const visXY = (t) => {
+  const r = rot.matches;
+  const vw = r ? innerHeight : innerWidth, vh = r ? innerWidth : innerHeight;
+  return { x: r ? t.clientY : t.clientX, y: r ? innerWidth - t.clientX : t.clientY, vw, vh };
+};
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault(); sound();
+  if (menu || (STORY && STORY.on)) return;
+  for (const t of e.changedTouches) {
+    const p = visXY(t);
+    if (p.x < p.vw * 0.5) {
+      if (lookId < 0) { lookId = t.identifier; lookX = p.x; lookY = p.y; }
+    } else if (joyId < 0) {
+      joyId = t.identifier; joyX0 = p.x; joyY0 = p.y;
+      TOUCH_IN.jx = 0; TOUCH_IN.jy = 0; TOUCH_IN.boost = 0; TOUCH_IN.active = true;
+      if (vJoy) { vJoy.style.left = p.x + 'px'; vJoy.style.top = p.y + 'px'; vJoy.classList.add('on'); }
+      if (vJoyNub) vJoyNub.style.transform = 'translate(0px, 0px)';
+    }
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (menu || (STORY && STORY.on)) return;
+  for (const t of e.changedTouches) {
+    const p = visXY(t);
+    if (t.identifier === lookId) {
+      const s = 920 / min(p.vw, p.vh);
+      mdx += (p.x - lookX) * s; mdy += (p.y - lookY) * s;
+      lookX = p.x; lookY = p.y;
+    } else if (t.identifier === joyId) {
+      const R = 48;
+      let dx = (p.x - joyX0) / R, dy = (p.y - joyY0) / R;
+      const len = hypot(dx, dy);
+      const cl = len > 1 ? 1 : len;
+      if (len > 1) { dx /= len; dy /= len; }
+      TOUCH_IN.jx = dx; TOUCH_IN.jy = dy; TOUCH_IN.boost = len > 0.92 ? 1 : 0; TOUCH_IN.active = true;
+      if (vJoyNub) vJoyNub.style.transform = `translate(${dx * cl * 34}px, ${dy * cl * 34}px)`;
+    }
+  }
+}, { passive: false });
+const endTouch = (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookId) lookId = -1;
+    if (t.identifier === joyId) hideJoy();
   }
 };
-for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(n, touch, { passive: false });
+canvas.addEventListener('touchend', endTouch, { passive: false });
+canvas.addEventListener('touchcancel', endTouch, { passive: false });
 
 // ---------------------------------------------------------------- menu
 // The scene keeps rendering (blurred by CSS) behind the menu. Esc, losing the mouse or the corner button open it.
@@ -1045,23 +1124,31 @@ const ui = (m) => {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => 0);
     screen.orientation?.unlock?.();
   }
-  // focus the dive button so Enter works (delayed: it can't take focus while still hidden)
-  if (m) { release(); setTimeout(() => menu && bDive.focus(), 100); } else document.activeElement.blur();
+  if (m) {
+    release();
+    if (freeView === 1 && CAST && (!ADV || !ADV.on) && (!STORY || !STORY.on)) { CAST.begin(); CAST.flush(); freeP.init = false; freeP.camReady = false; }
+    setTimeout(() => menu && ($('playStory') || bDive).focus(), 100);
+  } else {
+    document.activeElement.blur();
+    syncFreeHud();
+  }
 };
 const go = () => {
-  sound(); ui(false); bDive.textContent = 'Resume';
+  sound(); ui(false); bDive.textContent = 'Resume Swim';
   // phones: go fullscreen and ask for landscape; where that is refused the CSS rotation still applies
   if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0);
   if (!mob) capture();
 };
 bDive.onclick = go; $('o').onclick = () => ui(true);
+const optBtn = $('optToggle'), optBox = $('xrOpts');
+if (optBtn && optBox) optBtn.onclick = () => { const open = optBox.hidden; optBox.hidden = !open; optBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); optBtn.textContent = open ? 'Hide Options' : 'Options'; };
 // detail buttons: the current level is lit, the others reload the page with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { keep('abyssal', 2 - i); location.reload(); }; });
 document.addEventListener('pointerlockchange', () => { if (ADV && ADV.on) return; ui(!document.pointerLockElement); });
 
 // draw the first frame and wait for the GPU to finish it (pipelines get compiled on first use) before the reveal
 lookAt(...POSES[0]);
-await say('Letting the light inâ€¦', 1, 400);
+await say('Letting the light in…', 1, 400);
 render(); await Q.onSubmittedWorkDone();
 setTimeout(keep, 15e3, 'abyssalLoad', ''); // the load counts as survived after 15 s of frames
 ui(true);

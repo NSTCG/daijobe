@@ -1,0 +1,10 @@
+{
+  "name": "Abyssal Garden",
+  "description": "A procedural underwater world rendered with WebGPU, featuring a nine-scene cinematic film and playable story.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
